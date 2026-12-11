@@ -45,7 +45,16 @@ namespace Hawks.Prism.Client
                         mat.SetFloat("_UsePattern", usePattern);
                         continue;
                     }
-                    r.GetPropertyBlock(block, i); block.SetFloat(Seed, .5f);
+                    r.GetPropertyBlock(block, i);
+                    if (block.GetFloat(Seed) == .5f && block.GetVector("_Pattern") == pattern
+                        && block.GetFloat("_SpecialFinish") == row.SpecialFinish
+                        && block.GetFloat("_UsePattern") == usePattern
+                        && block.GetFloat("_ThirdPerson") == (thirdPerson ? (preview ? 2f : 1f) : 0f)
+                        && block.GetFloat("_PreviewStudio") == (preview && !thirdPerson ? 1f : 0f)
+                        && block.GetFloat("_AttachmentTint") == (kind == "mrs" ? 2 : kind == "hydra" ? 1 : 0)
+                        && block.GetColor("_ChannelA") == Tint(row.Color1) && block.GetColor("_ChannelB") == Tint(row.Color2)
+                        && (mesh.name != "prismCartridge" || block.GetFloat("_RoundRegion") == i)) continue;
+                    block.SetFloat(Seed, .5f);
                     block.SetFloat("_AttachmentTint", kind == "mrs" ? 2 : kind == "hydra" ? 1 : 0);
                     block.SetFloat("_ThirdPerson", thirdPerson ? (preview ? 2f : 1f) : 0f);
                     block.SetFloat("_PreviewStudio", preview && !thirdPerson ? 1f : 0f);

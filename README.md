@@ -11,3 +11,7 @@ Server GUID: `team.aminus.m7-prism`. Client GUID: `team.aminus.m7-prism.client`.
 ## Source
 
 Build Client/Prism.csproj with SPTRoot pointing to the SPT game directory and Server/M7Prism.csproj with SptRuntime pointing to SPT_Runtime. Game assemblies are supplied by your installation.
+
+## Fika co-op
+
+The M7 Prism Offensive now resolves saved receiver finishes across player profiles on a shared Fika server, including transfers between players. Drawing the weapon rechecks attachment materials to correct occasional overexposure. Install the client plugin on each participating game client and the server mod on the shared SPT server.

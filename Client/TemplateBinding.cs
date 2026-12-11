@@ -19,13 +19,20 @@ namespace Hawks.Prism.Client
             kind = part;
             item = instance;
             snapshot = templates;
-            applied = 0;
+            BeginAssembly();
             if (kind == "upper" && !GetComponent<UpperAction>()) gameObject.AddComponent<UpperAction>();
             Refresh();
         }
-        private void OnEnable() { applied = 0; }
-        private void OnTransformParentChanged() { previewOwner = null; applied = 0; }
+        private void OnEnable() { BeginAssembly(); if (item != null) Refresh(); }
+        private void OnTransformParentChanged() { previewOwner = null; BeginAssembly(); }
         private float nextRefresh;
+        private float settleUntil;
+        private void BeginAssembly()
+        {
+            applied = 0;
+            nextRefresh = 0;
+            settleUntil = Time.unscaledTime + 2f;
+        }
         private void LateUpdate()
         {
             bool preview = gameObject.layer == LayersMaskController.WeaponPreview;
@@ -61,7 +68,13 @@ namespace Hawks.Prism.Client
             bool thirdPerson = characterPreview || (wearer && (!wearer.IsYourPlayer || wearer.PointOfView == EFT.EPointOfView.ThirdPerson));
             preview |= characterPreview;
             int resolved = ownerSeed != 0 ? ownerSeed : Plugin.Seed(item, snapshot);
-            if (applied == resolved && wasThirdPerson == thirdPerson && wasPreview == preview && ReferenceEquals(lastReceiver, receiver)) return;
+            if (applied == resolved && wasThirdPerson == thirdPerson && wasPreview == preview && ReferenceEquals(lastReceiver, receiver))
+            {
+                if (!preview && Time.unscaledTime <= settleUntil)
+                    Finish.Bind(gameObject, kind, resolved, preview, thirdPerson);
+                return;
+            }
+            settleUntil = Time.unscaledTime + 2f;
             wasPreview = preview;
             wasThirdPerson = thirdPerson;
             lastReceiver = receiver;

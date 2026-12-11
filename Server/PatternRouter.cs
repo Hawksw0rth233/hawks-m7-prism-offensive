@@ -87,6 +87,13 @@ public sealed class Patterns(SaveServer saves, RagfairOfferService market)
         }
     }
 
+    internal static void Remember(Dictionary<string, int> known, string id, int value)
+    {
+        if (!TemplateCatalog.ById.ContainsKey(value)) return;
+        if (!known.TryGetValue(id, out var current) || current == TemplateCatalog.FromInstance(id))
+            known[id] = value;
+    }
+
     public Dictionary<string, int> Resolve(MongoId session)
     {
         var snapshot = new Dictionary<string, int>();
@@ -99,27 +106,50 @@ public sealed class Patterns(SaveServer saves, RagfairOfferService market)
         }
         lock (gate)
         {
-            if (saves.ProfileExists(session))
+            if (!saves.ProfileExists(session)) return snapshot;
+            const string registry = "HawksM7ReceiverTemplates";
+            var profiles = saves.GetProfiles().ToArray();
+            var known = new Dictionary<string, int>();
+            // Fika preserves the receiver instance ID when another player takes it.
+            // Read historical ownership first, including receivers already dropped.
+            foreach (var (_, profile) in profiles)
             {
-                var profile = saves.GetProfile(session);
-                var items = profile.CharacterData?.PmcData?.Inventory?.Items ?? [];
-                var ext = profile.ExtensionData ??= new();
-                const string registry = "HawksM7ReceiverTemplates";
-                var saved = new Dictionary<string, int>();
-                if (ext.TryGetValue(registry, out var raw))
-                    saved = JsonSerializer.Deserialize<Dictionary<string, int>>(JsonSerializer.Serialize(raw)) ?? saved;
-                else
-                    Recover(Path.Combine(AppContext.BaseDirectory, "user", "profiles", "backups"), session, saved, items.Where(i => i.Template.ToString() == Receiver).ToList());
-                foreach (var item in items)
+                if (profile.ExtensionData?.TryGetValue(registry, out var raw) != true) continue;
+                var history = JsonSerializer.Deserialize<Dictionary<string, int>>(JsonSerializer.Serialize(raw));
+                if (history == null) continue;
+                foreach (var (id, value) in history) Remember(known, id, value);
+            }
+            var current = saves.GetProfile(session);
+            var ext = current.ExtensionData ??= new();
+            var mine = current.CharacterData?.PmcData?.Inventory?.Items ?? [];
+            var saved = ext.TryGetValue(registry, out var previous)
+                ? JsonSerializer.Deserialize<Dictionary<string, int>>(JsonSerializer.Serialize(previous)) ?? new()
+                : new Dictionary<string, int>();
+            if (!ext.ContainsKey(registry))
+            {
+                Recover(Path.Combine(AppContext.BaseDirectory, "user", "profiles", "backups"), session, saved,
+                    mine.Where(i => i.Template.ToString() == Receiver).ToList());
+                foreach (var (id, value) in saved) Remember(known, id, value);
+            }
+            // Inspect peers read-only. Never normalize a missing field on someone else's item.
+            foreach (var (_, profile) in profiles)
+            {
+                foreach (var inventory in new[] { profile.CharacterData?.PmcData?.Inventory, profile.CharacterData?.ScavData?.Inventory })
+                    foreach (var item in inventory?.Items ?? [])
+                        if (item.Template.ToString() == Receiver && item.Upd?.ExtensionData?.TryGetValue(Field, out var value) == true
+                            && int.TryParse(value?.ToString(), out var template))
+                            Remember(known, item.Id.ToString(), template);
+            }
+            foreach (var (id, value) in known) snapshot[id] = value;
+            foreach (var inventory in new[] { current.CharacterData?.PmcData?.Inventory, current.CharacterData?.ScavData?.Inventory })
+                foreach (var item in inventory?.Items ?? [])
                 {
-                    if (item.Template.ToString() == Receiver && saved.TryGetValue(item.Id.ToString(), out int template)
-                        && TemplateCatalog.ById.ContainsKey(template))
-                        ((item.Upd ??= new()).ExtensionData ??= new())[Field] = template;
+                    if (item.Template.ToString() == Receiver && known.TryGetValue(item.Id.ToString(), out var value))
+                        ((item.Upd ??= new()).ExtensionData ??= new())[Field] = value;
                     Visit(item);
                     if (item.Template.ToString() == Receiver) saved[item.Id.ToString()] = snapshot[item.Id.ToString()];
                 }
-                ext[registry] = saved;
-            }
+            ext[registry] = saved;
             foreach (var offer in market.GetOffers())
                 if (offer.Items != null)
                     foreach (var item in offer.Items) Visit(item);
