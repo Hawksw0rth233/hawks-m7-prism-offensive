@@ -4,7 +4,13 @@ Adds the M7 Prism Offensive and its matching components to SPT 4.1.6. The receiv
 
 ## 0.1.1
 
-At loyalty level 4, Peacekeeper sells the M7 Prism Offensive for 90% of its market price. Each time the server starts, he picks a finish at random. Every finish has the same chance. You can buy one rifle per restock and as many of the 13 individual Prism attachments as you like. The M7 now follows the vanilla SPEAR flea market ban, so mods that lift the restriction can still allow it. Two new top-tier finishes join the collection: purple and green with a Max_Jason hologram, and two shades of polished purple with a subtle violet tint to the glass. Metal parts now look solid, their brightness in low light has been adjusted, and the fire selector moves to its updated position. If you finished Collector before this update, Fence will send you the candy-finish M7 you earned.
+- Added 2 new top-tier presets: purple and green with a Max_Jason hologram, and polished purple with lightly tinted glass.
+- Peacekeeper now sells a random M7 Prism at LL4 for 90% of market price. The finish changes on server restart. Limit 1 per restock.
+- Peacekeeper now sells all 13 Prism attachments at LL4 with no purchase limit.
+- The M7 now follows the vanilla SPEAR flea market ban. Other mods can override it.
+- Fixed see-through metal parts and adjusted brightness in low light.
+- Adjusted the fire selector animation.
+- Already finished Collector? Fence will send you the candy-finish M7.
 
 ## Installation
 
