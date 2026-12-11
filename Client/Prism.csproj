@@ -4,12 +4,16 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>Hawks.M7Prism.Client</AssemblyName>
     <SPTRoot Condition="'$(SPTRoot)' == ''">E:/SPT 4.1.6</SPTRoot>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Unity/Assets/Prism/FeedGeometry.cs" Link="FeedGeometry.cs" />
     <Compile Include="../Unity/Assets/Prism/MagazinePose.cs" Link="MagazinePose.cs" />
-    <Reference Include="Sirenix.Serialization" HintPath="$(SPTRoot)/EscapeFromTarkov_Data/Managed/Sirenix.Serialization.dll" Private="false" />
+    <Reference
+      Include="Sirenix.Serialization"
+      HintPath="$(SPTRoot)/EscapeFromTarkov_Data/Managed/Sirenix.Serialization.dll"
+      Private="false"
+    />
     <Reference Include="EFT">
       <HintPath>$(SPTRoot)/EscapeFromTarkov_Data/Managed/Assembly-CSharp.dll</HintPath>
       <Private>false</Private>
@@ -30,7 +34,11 @@
       <HintPath>$(SPTRoot)/EscapeFromTarkov_Data/Managed/UnityEngine.CoreModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
-    <Reference Include="AnimationSystem.Types" HintPath="$(SPTRoot)/EscapeFromTarkov_Data/Managed/AnimationSystem.Types.dll" Private="false" />
+    <Reference
+      Include="AnimationSystem.Types"
+      HintPath="$(SPTRoot)/EscapeFromTarkov_Data/Managed/AnimationSystem.Types.dll"
+      Private="false"
+    />
     <Reference Include="UnityEngine.AnimationModule">
       <HintPath>$(SPTRoot)/EscapeFromTarkov_Data/Managed/UnityEngine.AnimationModule.dll</HintPath>
       <Private>false</Private>
@@ -63,6 +71,27 @@
       <HintPath>$(SPTRoot)/EscapeFromTarkov_Data/Managed/UnityEngine.ImageConversionModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
-  <Reference Include="UnityEngine.ParticleSystemModule" HintPath="$(SPTRoot)/EscapeFromTarkov_Data/Managed/UnityEngine.ParticleSystemModule.dll" Private="false" /><Reference Include="UnityEngine.PhysicsModule" HintPath="$(SPTRoot)/EscapeFromTarkov_Data/Managed/UnityEngine.PhysicsModule.dll" Private="false" /><Reference Include="UnityEngine.TextRenderingModule" HintPath="$(SPTRoot)/EscapeFromTarkov_Data/Managed/UnityEngine.TextRenderingModule.dll" Private="false" /></ItemGroup>
-  <ItemGroup><Compile Include="../Shared/TemplateCatalog.cs" Link="TemplateCatalog.cs" /><EmbeddedResource Include="charge-travel.tsv" LogicalName="Prism.charge-travel" /><EmbeddedResource Include="inspect-fade.json" LogicalName="Prism.inspect-fade" /><EmbeddedResource Include="../Shared/templates.tsv" LogicalName="Prism.templates" /></ItemGroup>
+    <Reference
+      Include="UnityEngine.ParticleSystemModule"
+      HintPath="$(SPTRoot)/EscapeFromTarkov_Data/Managed/UnityEngine.ParticleSystemModule.dll"
+      Private="false"
+    /><Reference
+      Include="UnityEngine.PhysicsModule"
+      HintPath="$(SPTRoot)/EscapeFromTarkov_Data/Managed/UnityEngine.PhysicsModule.dll"
+      Private="false"
+    /><Reference
+      Include="UnityEngine.TextRenderingModule"
+      HintPath="$(SPTRoot)/EscapeFromTarkov_Data/Managed/UnityEngine.TextRenderingModule.dll"
+      Private="false"
+    />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/TemplateCatalog.cs" Link="TemplateCatalog.cs" /><EmbeddedResource
+      Include="charge-travel.tsv"
+      LogicalName="Prism.charge-travel"
+    /><EmbeddedResource
+      Include="inspect-fade.json"
+      LogicalName="Prism.inspect-fade"
+    /><EmbeddedResource Include="../Shared/templates.tsv" LogicalName="Prism.templates" />
+  </ItemGroup>
 </Project>

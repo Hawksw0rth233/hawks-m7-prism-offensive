@@ -4,7 +4,9 @@ namespace Hawks.Prism.Client
 {
     public struct MagazinePose
     {
-        private readonly Transform spring, follower, guide;
+        private readonly Transform spring,
+            follower,
+            guide;
 
         public MagazinePose(Transform spring, Transform follower, Transform guide)
         {

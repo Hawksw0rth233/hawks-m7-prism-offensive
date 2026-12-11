@@ -4,7 +4,7 @@
         sampler2D _Prism15921Scene;
         float4 _MainTex_ST;
         float _SourceIOR, _SourceOpacity;
-        float4 _ThicknessTint;
+        float4 _ThicknessTint, _Pattern;
         half4 _ShadowFillCurve;
         half _PreviewStudio;
         float _ThirdPerson,_Seed, _SeparatePrint;
@@ -76,6 +76,8 @@
             half glint=pow(saturate(dot(reflected,lightDir)),90);
             half3 surface=refl+band*.17+glint*min(_LightColor0.rgb,2);
             half3 tint=lerp(half3(1,1,1),_ThicknessTint.rgb,rim*_SourceOpacity);
+            if(_Pattern.z==16 && _Pattern.w==17)
+                tint*=lerp(half3(1,1,1),half3(.97,.90,1),.23h+.45h*rim);
             half flow=.70+.30*cos(6.283185*(dot(uv,float2(.9,1.7))-_Time.y*.32));
             half lineMask=max(emissive.g,emissive.b)*flow;
             half deposit=saturate(dot(base,half3(.2126,.7152,.0722))*.50);

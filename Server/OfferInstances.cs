@@ -42,7 +42,7 @@ internal static class OfferInstances
             item.Upd.ExtensionData = item.Upd.ExtensionData is { } fields ? new(fields) : new();
             if (item.Id == rootId && item.Template.ToString() == Catalog.Id("lower"))
             {
-                int template = TemplateCatalog.FromInstance(item.Id.ToString());
+                int template = TemplateCatalog.FromInstance(item.Id.ToString(), newOffer: true);
                 item.Upd.ExtensionData["HawksM7PrismTemplate"] = template;
                 ApplyPremium(offer, TemplateCatalog.ById[template].Premium);
             }
@@ -54,14 +54,23 @@ internal static class OfferInstances
 
     private static void ApplyPremium(RagfairOffer offer, double premium)
     {
-        if (premium == 1 || offer.Requirements == null) return;
-        offer.Requirements = offer.Requirements.Select(req => req with
-        {
-            Count = req.Count.HasValue ? Math.Max(1, Math.Round(req.Count.Value * premium,
-                MidpointRounding.AwayFromZero)) : null
-        }).ToArray();
-        double? RoundedCost(double? cost) => cost.HasValue
-            ? Math.Round(cost.Value * premium, MidpointRounding.AwayFromZero) : null;
+        if (premium == 1 || offer.Requirements == null)
+            return;
+        offer.Requirements = offer
+            .Requirements.Select(req =>
+                req with
+                {
+                    Count = req.Count.HasValue
+                        ? Math.Max(
+                            1,
+                            Math.Round(req.Count.Value * premium, MidpointRounding.AwayFromZero)
+                        )
+                        : null,
+                }
+            )
+            .ToArray();
+        double? RoundedCost(double? cost) =>
+            cost.HasValue ? Math.Round(cost.Value * premium, MidpointRounding.AwayFromZero) : null;
         offer.ItemsCost = RoundedCost(offer.ItemsCost);
         offer.RequirementsCost = RoundedCost(offer.RequirementsCost);
         offer.SummaryCost = RoundedCost(offer.SummaryCost);

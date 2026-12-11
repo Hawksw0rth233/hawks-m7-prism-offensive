@@ -3,14 +3,32 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <SptRuntime Condition="'$(SptRuntime)' == ''">$(SPT_RUNTIME)</SptRuntime>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="SPTarkov.Server.Core" HintPath="$(SptRuntime)/SPTarkov.Server.Core.dll" Private="false" />
-    <Reference Include="SPTarkov.Common" HintPath="$(SptRuntime)/SPTarkov.Common.dll" Private="false" />
+    <Reference
+      Include="SPTarkov.Server.Core"
+      HintPath="$(SptRuntime)/SPTarkov.Server.Core.dll"
+      Private="false"
+    />
+    <Reference
+      Include="SPTarkov.Common"
+      HintPath="$(SptRuntime)/SPTarkov.Common.dll"
+      Private="false"
+    />
     <Reference Include="SPTarkov.DI" HintPath="$(SptRuntime)/SPTarkov.DI.dll" Private="false" />
-    <Reference Include="SemanticVersioning" HintPath="$(SptRuntime)/SemanticVersioning.dll" Private="false" />
-  <Reference Include="0Harmony" HintPath="$(SptRuntime)/0Harmony.dll" Private="false" /></ItemGroup>
-  <ItemGroup><Compile Include="../Shared/TemplateCatalog.cs" Link="TemplateCatalog.cs" /><EmbeddedResource Include="../Shared/templates.tsv" LogicalName="Prism.templates" /></ItemGroup>
+    <Reference
+      Include="SemanticVersioning"
+      HintPath="$(SptRuntime)/SemanticVersioning.dll"
+      Private="false"
+    />
+    <Reference Include="0Harmony" HintPath="$(SptRuntime)/0Harmony.dll" Private="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../Shared/TemplateCatalog.cs" Link="TemplateCatalog.cs" /><EmbeddedResource
+      Include="../Shared/templates.tsv"
+      LogicalName="Prism.templates"
+    />
+  </ItemGroup>
 </Project>

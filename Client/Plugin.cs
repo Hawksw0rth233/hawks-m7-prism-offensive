@@ -15,26 +15,28 @@ using Object = UnityEngine.Object;
 
 namespace Hawks.Prism.Client
 {
-    [BepInPlugin("team.aminus.m7-prism.client", "Hawks's M7 Prism Offensive", "0.1.0")]
+    [BepInPlugin("team.aminus.m7-prism.client", "Hawks's M7 Prism Offensive", "0.1.1")]
     public sealed class Plugin : BaseUnityPlugin
     {
-        internal static readonly Dictionary<string, string> Kinds = new Dictionary<string, string> {
-            {"570fd721d2720bc5458b4596","mrs"},
-            {"b5a291ca29a2d6f20034673f","hydra"},
-            {"fec860c0205011f805b305e5","foregrip"},
-            {"63bb1a4a6002268a78f400ae","frontSight"},
-            {"7520013810cde69a42c6736c","rearSight"},
-            {"c8978522fde5d8b407b42d1e","longMag"},
-            {"32c4f65394531f64892c5a35","charge"},
-            {"86518a7cd34b4af42aac79c6","lower"},
-            {"2035d3e105eb81718550f58c","upper"},
-            {"cb32b2d3f08d747a32729eb0","mag"},
-            {"8d404b7df93c884efc533c55","stock"},
-            {"4cee41f4bd9fed9b0ad24c36","grip"},
-            {"b4de0ea23239aac632fa3a97","guard"},
-            {"5c66889aa3872881a7265245","barrel"},
-            {"f6dd5bb04b79e881485067e6","muzzle"},
+        internal static readonly Dictionary<string, string> Kinds = new Dictionary<string, string>
+        {
+            { "570fd721d2720bc5458b4596", "mrs" },
+            { "b5a291ca29a2d6f20034673f", "hydra" },
+            { "fec860c0205011f805b305e5", "foregrip" },
+            { "63bb1a4a6002268a78f400ae", "frontSight" },
+            { "7520013810cde69a42c6736c", "rearSight" },
+            { "c8978522fde5d8b407b42d1e", "longMag" },
+            { "32c4f65394531f64892c5a35", "charge" },
+            { "86518a7cd34b4af42aac79c6", "lower" },
+            { "2035d3e105eb81718550f58c", "upper" },
+            { "cb32b2d3f08d747a32729eb0", "mag" },
+            { "8d404b7df93c884efc533c55", "stock" },
+            { "4cee41f4bd9fed9b0ad24c36", "grip" },
+            { "b4de0ea23239aac632fa3a97", "guard" },
+            { "5c66889aa3872881a7265245", "barrel" },
+            { "f6dd5bb04b79e881485067e6", "muzzle" },
         };
+
         sealed class PreviewOrigin
         {
             public Item Item;
@@ -56,7 +58,9 @@ namespace Hawks.Prism.Client
             if (originalItem == null || __result == null || ReferenceEquals(originalItem, __result))
                 return;
             if (Kinds.ContainsKey(originalItem.StringTemplateId))
-                PreviewOrigins.GetValue(__result, _ => new PreviewOrigin()).Item = PreviewSource(originalItem);
+                PreviewOrigins.GetValue(__result, _ => new PreviewOrigin()).Item = PreviewSource(
+                    originalItem
+                );
             if (
                 !(originalItem is ContainerCollection source)
                 || !(__result is ContainerCollection copy)
@@ -77,7 +81,10 @@ namespace Hawks.Prism.Client
         static DateTime retryAfter;
         static readonly object SnapshotLock = new object();
         static Task<Dictionary<string, int>> seedSnapshot;
-        internal static Plugin Instance; internal void LoggerForPrism(string message) => Logger.LogWarning(message);
+        internal static Plugin Instance;
+
+        internal void LoggerForPrism(string message) => Logger.LogWarning(message);
+
         void Awake()
         {
             Instance = this;
@@ -104,12 +111,19 @@ namespace Hawks.Prism.Client
         static Task<Dictionary<string, int>> Snapshot(Item item)
         {
             var receiver = Receiver(item);
-            if (receiver == null) return Task.FromResult(EmptySeeds);
+            if (receiver == null)
+                return Task.FromResult(EmptySeeds);
             var id = receiver.Id.ToString();
             lock (SnapshotLock)
             {
-                if (seedSnapshot == null || (seedSnapshot.IsCompleted &&
-                    !seedSnapshot.Result.ContainsKey(id) && DateTime.UtcNow >= retryAfter))
+                if (
+                    seedSnapshot == null
+                    || (
+                        seedSnapshot.IsCompleted
+                        && !seedSnapshot.Result.ContainsKey(id)
+                        && DateTime.UtcNow >= retryAfter
+                    )
+                )
                 {
                     retryAfter = DateTime.UtcNow.AddSeconds(2);
                     seedSnapshot = LoadSnapshot();
@@ -118,10 +132,14 @@ namespace Hawks.Prism.Client
             }
         }
 
-        internal static Dictionary<string, int> RefreshMissing(Item item, Dictionary<string, int> seeds)
+        internal static Dictionary<string, int> RefreshMissing(
+            Item item,
+            Dictionary<string, int> seeds
+        )
         {
             var receiver = Receiver(item);
-            if (receiver == null || seeds.ContainsKey(receiver.Id.ToString())) return seeds;
+            if (receiver == null || seeds.ContainsKey(receiver.Id.ToString()))
+                return seeds;
             var pending = Snapshot(receiver);
             return pending.IsCompleted ? pending.Result : seeds;
         }
@@ -147,15 +165,24 @@ namespace Hawks.Prism.Client
         internal static int Seed(Item item, Dictionary<string, int> exceptions)
         {
             var receiver = Receiver(item);
-            if (receiver == null) return TemplateCatalog.Loose;
+            if (receiver == null)
+                return TemplateCatalog.Loose;
             string id = receiver.Id.ToString();
-            return exceptions.TryGetValue(id, out var saved) && TemplateCatalog.ById.ContainsKey(saved)
-                ? saved : TemplateCatalog.FromInstance(id);
+            return
+                exceptions.TryGetValue(id, out var saved) && TemplateCatalog.ById.ContainsKey(saved)
+                ? saved
+                : TemplateCatalog.FromInstance(id);
         }
 
         static EFT.UI.EditBuildScreen buildScreen;
-        static readonly System.Reflection.FieldInfo BuildBody = AccessTools.Field(typeof(EFT.UI.EditBuildScreen), "_itemBody");
-        static readonly System.Reflection.FieldInfo SelectedBuild = AccessTools.Field(typeof(EFT.UI.EditBuildScreen), "_selectedBuild");
+        static readonly System.Reflection.FieldInfo BuildBody = AccessTools.Field(
+            typeof(EFT.UI.EditBuildScreen),
+            "_itemBody"
+        );
+        static readonly System.Reflection.FieldInfo SelectedBuild = AccessTools.Field(
+            typeof(EFT.UI.EditBuildScreen),
+            "_selectedBuild"
+        );
         static float nextBuildScreenLookup;
 
         internal static bool TryBuildTemplateSource(Transform model, out Item source)
@@ -166,11 +193,16 @@ namespace Hawks.Prism.Client
                 nextBuildScreenLookup = Time.unscaledTime + 1f;
                 buildScreen = Object.FindObjectOfType<EFT.UI.EditBuildScreen>(true);
             }
-            if (!buildScreen || !buildScreen.isActiveAndEnabled) return false;
+            if (!buildScreen || !buildScreen.isActiveAndEnabled)
+                return false;
             var rotator = buildScreen._weaponPreview?.Rotator;
-            if (!rotator || !model.IsChildOf(rotator.transform)) return false;
+            if (!rotator || !model.IsChildOf(rotator.transform))
+                return false;
             source = BuildBody.GetValue(buildScreen) as Item;
-            if (source == null && SelectedBuild.GetValue(buildScreen) is EFT.UI.Builds.WeaponBuild build)
+            if (
+                source == null
+                && SelectedBuild.GetValue(buildScreen) is EFT.UI.Builds.WeaponBuild build
+            )
                 source = build.Item;
             return true;
         }
@@ -181,13 +213,17 @@ namespace Hawks.Prism.Client
             {
                 if (item.StringTemplateId == Hawks.Prism.Client.Finish.Weapon)
                     return live ? item : OriginalRangeReceiver(PreviewSource(item));
-                if (item.CurrentAddress?.Container is Slot slot && !ReferenceEquals(slot.ParentItem, item))
+                if (
+                    item.CurrentAddress?.Container is Slot slot
+                    && !ReferenceEquals(slot.ParentItem, item)
+                )
                 {
                     item = slot.ParentItem;
                     continue;
                 }
                 var original = PreviewSource(item);
-                if (ReferenceEquals(original, item)) return null;
+                if (ReferenceEquals(original, item))
+                    return null;
                 item = original;
             }
             return null;
@@ -195,18 +231,26 @@ namespace Hawks.Prism.Client
 
         static Item PreviewSource(Item item)
         {
-            for (int i = 0; i < 32 && PreviewOrigins.TryGetValue(item, out var source)
-                && source.Item != null && !ReferenceEquals(source.Item, item); i++)
+            for (
+                int i = 0;
+                i < 32
+                    && PreviewOrigins.TryGetValue(item, out var source)
+                    && source.Item != null
+                    && !ReferenceEquals(source.Item, item);
+                i++
+            )
                 item = source.Item;
             return item;
         }
 
-
         static Item OriginalRangeReceiver(Item item)
         {
             var world = Comfort.Common.Singleton<GameWorld>.Instance;
-            if (!world || !(world.MainPlayer is HideoutPlayer player)
-                || !(item.CurrentAddress?.Container is Slot slot))
+            if (
+                !world
+                || !(world.MainPlayer is HideoutPlayer player)
+                || !(item.CurrentAddress?.Container is Slot slot)
+            )
                 return item;
             var range = player.ShootingRangeInventory?.Inventory?.Equipment;
             var original = player.OriginalInventory?.Inventory?.Equipment;
@@ -220,8 +264,15 @@ namespace Hawks.Prism.Client
         {
             if (item == null || !Kinds.TryGetValue(item.StringTemplateId, out var kind))
                 return;
-            if (kind == "mrs" && Receiver(item) == null) return;
-            if (kind == "lower" || kind == "barrel" || kind == "guard" || kind == "mag" || kind == "grip")
+            if (kind == "mrs" && Receiver(item) == null)
+                return;
+            if (
+                kind == "lower"
+                || kind == "barrel"
+                || kind == "guard"
+                || kind == "mag"
+                || kind == "grip"
+            )
                 __result ^= unchecked((int)0xb661a930);
             __result ^= 0x790c3155; // Inventory lighting and template binding revision.
             if (kind == "muzzle" || kind == "lower")
@@ -231,15 +282,27 @@ namespace Hawks.Prism.Client
             var snapshot = Snapshot(item);
             // Pending snapshots get a separate per-instance provisional icon key.
             // The corresponding renderer waits asynchronously for the authoritative seed.
-            if (!snapshot.IsCompleted || (Receiver(item) is Item known && !snapshot.Result.ContainsKey(known.Id.ToString())))
+            if (
+                !snapshot.IsCompleted
+                || (
+                    Receiver(item) is Item known
+                    && !snapshot.Result.ContainsKey(known.Id.ToString())
+                )
+            )
             {
                 var origin = item;
-                for (int depth = 0; depth < 32 &&
-                    PreviewOrigins.TryGetValue(origin, out var source)
-                    && !ReferenceEquals(origin, source.Item); depth++
+                for (
+                    int depth = 0;
+                    depth < 32
+                        && PreviewOrigins.TryGetValue(origin, out var source)
+                        && !ReferenceEquals(origin, source.Item);
+                    depth++
                 )
                     origin = source.Item;
-                __result ^= unchecked((int)0x4a3136e7 ^ (Receiver(origin)?.Id.ToString().GetHashCode() ?? TemplateCatalog.Loose));
+                __result ^= unchecked(
+                    (int)0x4a3136e7
+                    ^ (Receiver(origin)?.Id.ToString().GetHashCode() ?? TemplateCatalog.Loose)
+                );
                 return;
             }
             __result ^= unchecked((int)0x65cfa239 * (Seed(item, snapshot.Result) + 1));
@@ -280,14 +343,19 @@ namespace Hawks.Prism.Client
                 // A pooled model may be rented to another item before the snapshot arrives.
                 if (kind == "mag" && item is Magazine magazine)
                     MagazineFeed.Bind(go, magazine);
-                if (kind == "longMag" && item is Magazine longMagazine) LongMagazineFeed.Bind(go, longMagazine);
+                if (kind == "longMag" && item is Magazine longMagazine)
+                    LongMagazineFeed.Bind(go, longMagazine);
                 Effects.ObserveWorld();
                 var use = ModelUses.GetValue(go, _ => new ModelUse());
                 int revision = ++use.Revision;
                 var pending = Snapshot(item);
                 var seeds = await pending;
                 if (go && use.Revision == revision)
-                    (go.GetComponent<TemplateBinding>() ?? go.AddComponent<TemplateBinding>()).Bind(kind, item, seeds);
+                    (go.GetComponent<TemplateBinding>() ?? go.AddComponent<TemplateBinding>()).Bind(
+                        kind,
+                        item,
+                        seeds
+                    );
             }
             catch (Exception ex)
             {
@@ -295,5 +363,4 @@ namespace Hawks.Prism.Client
             }
         }
     }
-
 }

@@ -1,10 +1,12 @@
 // Generated from the magazine and cartridge meshes by Build/feed_clearance.py.
 using UnityEngine;
+
 namespace Hawks.Prism.Client
 {
     internal static class FeedGeometry
     {
-        internal static readonly Vector3[] Poses = {
+        internal static readonly Vector3[] Poses =
+        {
             new Vector3(0.102161730f, 3.134628500f, 1.000000000f),
             new Vector3(0.100561730f, 3.099633299f, 1.000000000f),
             new Vector3(0.089588058f, 2.859617146f, 1.000000000f),
@@ -25,7 +27,7 @@ namespace Hawks.Prism.Client
             new Vector3(0.005213037f, 1.014166637f, 1.000000000f),
             new Vector3(-0.006007821f, 0.768744021f, 1.000000000f),
             new Vector3(-0.006873958f, 0.749799877f, 1.000000000f),
-            new Vector3(-0.017931119f, 0.507957643f, 1.000000000f)
+            new Vector3(-0.017931119f, 0.507957643f, 1.000000000f),
         };
         internal const float GuideTop = -0.086445330f;
     }

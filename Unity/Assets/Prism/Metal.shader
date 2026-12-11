@@ -1,6 +1,7 @@
 // The native inventory renderer keeps shaders with _Icon in their name.
 Shader "Hawks/Prism15921/Metal_Icon" {
 Properties {
+[HideInInspector] _PrismRainCurveRevision ("Rain curve revision",Float)=1
 _ShadowFillCurve ("Shadow fill: low lux, high lux (relative), minimum multiplier",Vector)=(0.015,0.30,0.70,0)
 _PartExposure ("Part exposure",Range(0,1))=1
 _ThirdPerson ("Third-person model",Float)=0
@@ -36,8 +37,9 @@ _Holo ("Floating lettering",Float)=0
 }
 SubShader { Tags { "RenderType"="Opaque" "Queue"="Geometry"  }
 CGPROGRAM
-#pragma surface surf StandardSpecular fullforwardshadows vertex:prismIdle addshadow
+#pragma surface surf PrismMetal fullforwardshadows vertex:prismIdle addshadow
 #pragma target 3.0
+#include "PrismMetalLighting.cginc"
 sampler2D _IdleRotations;
 float3 prismRotate(float3 v,float4 q){
     return v+2*cross(q.xyz,cross(q.xyz,v)+q.w*v);

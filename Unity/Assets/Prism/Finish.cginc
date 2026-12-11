@@ -99,7 +99,8 @@ void surf(Input IN,inout SurfaceOutputStandardSpecular s) {
     }
     half saturation=(max(body.r,max(body.g,body.b))-min(body.r,min(body.g,body.b)))/max(.025h,max(body.r,max(body.g,body.b)));
     half colorBoost=1+.22h*smoothstep(.12h,.48h,saturation);
-    s.Albedo=body*(1-metallic)*colorBoost;
+    // Match the native SPEAR metal's diffuse response without tying it to mirror strength.
+    s.Albedo=body*colorBoost*lerp(1.h,.36h,metallic);
     s.Specular=lerp(unity_ColorSpaceDielectricSpec.rgb,body,metallic);
     half polished=smoothstep(.25h,.85h,metallic);
     half chroma=max(body.r,max(body.g,body.b))-min(body.r,min(body.g,body.b));
@@ -111,11 +112,13 @@ void surf(Input IN,inout SurfaceOutputStandardSpecular s) {
     s.Smoothness=lerp(s.Smoothness,.995h,silver);
     s.Specular=lerp(s.Specular,half3(.98,.98,.99),.32h*silver);
     s.Smoothness=lerp(s.Smoothness,1-rough,laserMetal);
+    if(_Pattern.z==16 && _Pattern.w==17){
+        half coated=saturate(max(crystal,max(z.r,z.g)));
+        if(_AttachmentTint>.5 || _RoundRegion>=0)coated=1;
+        s.Smoothness=lerp(s.Smoothness,.995h,coated);
+        s.Specular=lerp(s.Specular,lerp(sqrt(saturate(body)),half3(1,1,1),.32h),coated*.9h);
+    }
     s.Occlusion=p.b;
-    // StandardSpecular supplies direct highlights and scene probe reflections.
-    // Keep only a faint color reference when the scene has no light.
-    half3 readable=metallic*(.001h+.006h*sqrt(saturate(body)));
-    readable*=1-.15h*neutral*polished;
     half3 reflection=texCUBE(_LocalReflection,WorldReflectionVector(IN,s.Normal)).rgb;
     half peak=max(reflection.r,max(reflection.g,reflection.b));
     half3 oldFill=metallic*(.035h+.52h*sqrt(saturate(body)))*(.48h+.80h*reflection);
@@ -123,11 +126,21 @@ void surf(Input IN,inout SurfaceOutputStandardSpecular s) {
     half3 nWorld=normalize(WorldNormalVector(IN,s.Normal));
     half3 sky=max(ShadeSH9(half4(nWorld,1)),ShadeSH9(half4(0,1,0,1)));
     half skyLuma=max(0,dot(sky,half3(.2126,.7152,.0722)));
-    half fill=lerp(.095h,1.h,saturate(sqrt(skyLuma/.30h)));
+    half probeLinear=skyLuma;
+    #ifdef UNITY_COLORSPACE_GAMMA
+    probeLinear=GammaToLinearSpaceExact(skyLuma);
+    #endif
+    half lit=smoothstep(.003h,.012h,probeLinear);
+    half reflectionWeight=saturate(sqrt(skyLuma/.30h));
     half3 mirrorFill=oldFill+reflection*((.13h+.18h*silver)*polished*smoothstep(.45h,.88h,peak));
+    half midLight=smoothstep(.004h,.045h,skyLuma)*(1-reflectionWeight);
+    half3 broadTint=metallic*(.035h+.52h*sqrt(saturate(body)))*.48h*(1-.15h*neutral*polished);
+    half3 reflectedLight=mirrorFill*lerp(saturate(skyLuma),reflectionWeight,lerp(.3065h,1.h,lit))
+        +broadTint*midLight*lit;
     s.Albedo*=brightness;
     s.Specular*=brightness;
-    s.Emission=lerp(readable,mirrorFill*colorBoost,fill)*brightness+e.rgb*half3(.469995,.708117,.956597)*(.85+.15*cos(6.283185*(dot(uv,float2(.9,1.7))-_Time.y*.32)));
+    // Keep the broad tinted response between highlights when the probe is lit.
+    s.Emission=reflectedLight*colorBoost*brightness+e.rgb*half3(.469995,.708117,.956597)*(.85+.15*cos(6.283185*(dot(uv,float2(.9,1.7))-_Time.y*.32)));
     if(_PreviewStudio>.5h){
         // Preview cameras have no reliable scene light probe.
         half studioLight=.25h+.18h*saturate(dot(s.Normal,normalize(half3(.4,.65,1))));

@@ -15,9 +15,12 @@ namespace Hawks.Prism.Client
 
         internal static Weapon HeldWeapon(Transform model)
         {
-            var hands = Singleton<GameWorld>.Instance?.MainPlayer?.HandsController as Player.FirearmController;
+            var hands =
+                Singleton<GameWorld>.Instance?.MainPlayer?.HandsController
+                as Player.FirearmController;
             var root = hands?._weaponPrefab;
-            if (!root || !model.IsChildOf(root.transform)) return null;
+            if (!root || !model.IsChildOf(root.transform))
+                return null;
             return hands.Item as Weapon;
         }
 
@@ -26,20 +29,29 @@ namespace Hawks.Prism.Client
             magazine = item;
             if (rounds == null)
                 rounds = GetComponentsInChildren<Transform>(true)
-                    .Where(node => node.name.StartsWith("PrismCartridge_", StringComparison.Ordinal))
-                    .OrderBy(node => node.name, StringComparer.Ordinal).ToArray();
+                    .Where(node =>
+                        node.name.StartsWith("PrismCartridge_", StringComparison.Ordinal)
+                    )
+                    .OrderBy(node => node.name, StringComparer.Ordinal)
+                    .ToArray();
             shown = -1;
             LateUpdate();
         }
 
         private void LateUpdate()
         {
-            if (magazine == null || rounds == null) return;
+            if (magazine == null || rounds == null)
+                return;
             var current = HeldWeapon(transform)?.GetCurrentMagazine();
-            int count = current?.StringTemplateId == magazine.StringTemplateId ? current.Count : magazine.Count;
-            if (shown == count) return;
+            int count =
+                current?.StringTemplateId == magazine.StringTemplateId
+                    ? current.Count
+                    : magazine.Count;
+            if (shown == count)
+                return;
             shown = count;
-            for (int i = 0; i < rounds.Length; i++) rounds[i].gameObject.SetActive(i < count);
+            for (int i = 0; i < rounds.Length; i++)
+                rounds[i].gameObject.SetActive(i < count);
         }
     }
 }

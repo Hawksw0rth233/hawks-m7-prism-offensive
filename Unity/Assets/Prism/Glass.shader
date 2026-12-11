@@ -5,6 +5,7 @@ _PreviewStudio ("Preview studio",Float)=0
 _ThirdPerson ("Third-person model",Float)=0
 _SourceIOR ("IOR", Float)=1.3
 _SourceOpacity ("Opacity",Float)=0.6
+_Pattern ("Receiver finish channels",Vector)=(0,0,0,0)
 _ThicknessTint ("Thickness color",Vector)=(.307,.417,.521,1)
 _MainTex ("Albedo",2D)="white" {}
 _NCE ("Packed surface normals",2D)="bump" {}
@@ -76,7 +77,7 @@ SubShader {
                 float places=max(2,floor(log10(max(1,_KillRecord))+.00001)+1);
                 float column=min(panel.x,.99999)*places;
                 float digit=fmod(floor(_KillRecord/pow(10,places-1-floor(column))),10);
-                float glyph=tex2D(_KillDigits,float2((digit+clamp(frac(column),.01,.99))*.1,panel.y)).r;
+                float glyph=tex2D(_KillDigits,float2((digit+clamp(frac(column),.01,.99))*.1,1-panel.y)).r;
                 return half4(lerp(half3(.037,.037,.037),half3(.86,.88,.90),glyph),1);
             }
             half coverage=saturate(tex2D(_Ink,i.uv).r*1.28h)*_SeparatePrint;

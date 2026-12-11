@@ -5,82 +5,427 @@ using SPTarkov.Server.Core.DI;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Enums;
-using SPTarkov.Server.Core.Models.Spt.Tables;
 using SPTarkov.Server.Core.Models.Spt.Mod;
+using SPTarkov.Server.Core.Models.Spt.Tables;
 using SPTarkov.Server.Core.Services.Modding.Custom;
 
 namespace Hawks.Prism;
 
 [Injectable(TypePriority = OnLoadOrder.TraderRegistration - 1)]
-public sealed class Catalog(CustomItemService custom, TemplateTable templates, GlobalTable globals, TradersTable traders, BotTable bots) : IOnLoad
+public sealed class Catalog(
+    CustomItemService custom,
+    TemplateTable templates,
+    GlobalTable globals,
+    TradersTable traders,
+    BotTable bots,
+    LocaleTable locales,
+    SPTarkov.Server.Core.Models.Spt.Config.TraderConfig traderConfig
+) : IOnLoad
 {
-    internal static string Id(string key) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("team.aminus.m7-prism/" + key)))[..24].ToLowerInvariant();
+    internal static string Id(string key) =>
+        Convert
+            .ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("team.aminus.m7-prism/" + key)))[
+                ..24
+            ]
+            .ToLowerInvariant();
+
+    internal static readonly int PeacekeeperFinish = TemplateCatalog.ById.Keys.ElementAt(
+        RandomNumberGenerator.GetInt32(TemplateCatalog.ById.Count)
+    );
+    internal static readonly string PeacekeeperOffer = Id("offer/lower/" + PeacekeeperFinish);
+
     record Part(string Key, string Donor, string En, string Zh, string Ja, string Short);
-    static readonly Part[] Parts = [
-        new("lower","65290f395ae2ae97b80fdf2d","SIG MCX-SPEAR 6.8x51 assault rifle (Prism Offensive)","SIG MCX SPEAR 6.8x51Í»»÷²½Ç¹£¨Àâ¾µ¹¥ÊÆ£©","SIG MCX-SPEAR 6.8x51 ¥¢¥µ¥ë¥È¥é¥¤¥Õ¥ë£¨¥×¥ê¥º¥à¥ª¥Õ¥§¥ó¥·¥Ö£©","M7 Prism"),
-        new("upper","6529119424cbe3c74a05e5bb","HAAVK Industries M7 6.8x51 upper receiver (Prism Offensive)","HAAVK Industries M7 6.8x51ÉÏ»úÏ»£¨Àâ¾µ¹¥ÊÆ£©","HAAVK Industries M7 6.8x51 ¥¢¥Ã¥Ñ©`¥ì¥·©`¥Ğ©`£¨¥×¥ê¥º¥à¥ª¥Õ¥§¥ó¥·¥Ö£©","Prism 6.8"),
-        new("mag","65293c38fc460e50a509cb25","HAAVK Industries M7 6.8x51 20-round magazine (Prism Offensive)","HAAVK Industries M7 6.8x51 20·¢µ¯Ï»£¨Àâ¾µ¹¥ÊÆ£©","HAAVK Industries M7 6.8x51 20ßB¥Ş¥¬¥¸¥ó£¨¥×¥ê¥º¥à¥ª¥Õ¥§¥ó¥·¥Ö£©","Prism 20"),
-        new("longMag","65293c7a17e14363030ad308","HAAVK Industries M7 6.8x51 30-round magazine (Prism Offensive)","HAAVK Industries M7 6.8x51 30·¢µ¯Ï»£¨Àâ¾µ¹¥ÊÆ£©","HAAVK Industries M7 6.8x51 30ßB¥Ş¥¬¥¸¥ó£¨¥×¥ê¥º¥à¥ª¥Õ¥§¥ó¥·¥Ö£©","Prism 30"),
-        new("charge","6529109524cbe3c74a05e5b7","HAAVK Industries M7 charging handle (Prism Offensive)","HAAVK Industries M7À­»ú±ú£¨Àâ¾µ¹¥ÊÆ£©","HAAVK Industries M7 ¥Á¥ã©`¥¸¥ó¥°¥Ï¥ó¥É¥ë£¨¥×¥ê¥º¥à¥ª¥Õ¥§¥ó¥·¥Ö£©","Prism CH"),
-        new("stock","6529348224cbe3c74a05e5c4","HAAVK Industries M7 Strike stock (Prism Offensive)","HAAVK Industries M7 StrikeÇ¹ÍĞ£¨Àâ¾µ¹¥ÊÆ£©","HAAVK Industries M7 Strike ¥¹¥È¥Ã¥¯£¨¥×¥ê¥º¥à¥ª¥Õ¥§¥ó¥·¥Ö£©","Strike"),
-        new("grip","652911675ae2ae97b80fdf3c","HAAVK Industries M7 pistol grip (Prism Offensive)","HAAVK Industries M7ÊÖÇ¹Ê½ÎÕ°Ñ£¨Àâ¾µ¹¥ÊÆ£©","HAAVK Industries M7 ¥Ô¥¹¥È¥ë¥°¥ê¥Ã¥×£¨¥×¥ê¥º¥à¥ª¥Õ¥§¥ó¥·¥Ö£©","Prism PG"),
-        new("guard","652910ef50dc782999054b97","HAAVK Industries M7 long handguard (Prism Offensive)","HAAVK Industries M7³¤»¤Ä¾£¨Àâ¾µ¹¥ÊÆ£©","HAAVK Industries M7 ¥í¥ó¥°¥Ï¥ó¥É¥¬©`¥É£¨¥×¥ê¥º¥à¥ª¥Õ¥§¥ó¥·¥Ö£©","Prism HG"),
-        new("barrel","652910565ae2ae97b80fdf35","HAAVK Industries M7 6.8x51 13 inch barrel (Prism Offensive)","HAAVK Industries M7 6.8x51 13Ó¢´çÇ¹¹Ü£¨Àâ¾µ¹¥ÊÆ£©","HAAVK Industries M7 6.8x51 13¥¤¥ó¥Á¥Ğ¥ì¥ë£¨¥×¥ê¥º¥à¥ª¥Õ¥§¥ó¥·¥Ö£©","Prism 13\""),
-        new("muzzle","6529113b5ae2ae97b80fdf39","HAAVK Industries M7 6.8x51 muzzle brake (Prism Offensive)","HAAVK Industries M7 6.8x51ÖÆÍËÆ÷£¨Àâ¾µ¹¥ÊÆ£©","HAAVK Industries M7 6.8x51 ¥Ş¥º¥ë¥Ö¥ì©`¥­£¨¥×¥ê¥º¥à¥ª¥Õ¥§¥ó¥·¥Ö£©","Prism MB"),
-        new("hydra","65392f611406374f82152ba5","HAAVK Industries Multi-Purpose Tactical Riser (Prism Offensive)","HAAVK Industries ¶àÓÃÍ¾Õ½ÊõÔö¸ß¼Ü£¨Àâ¾µ¹¥ÊÆ£©","HAAVK Industries ¶àÄ¿µÄ¥¿¥¯¥Æ¥£¥«¥ë¥é¥¤¥¶©`£¨¥×¥ê¥º¥à¥ª¥Õ¥§¥ó¥·¥Ö£©","MPT Riser"),
-        new("foregrip","5a7dbfc1159bd40016548fde","HAAVK Industries CQR tactical foregrip (Prism Offensive)","HAAVK Industries CQR Õ½ÊõÇ°ÎÕ°Ñ£¨Àâ¾µ¹¥ÊÆ£©","HAAVK Industries CQR ¥¿¥¯¥Æ¥£¥«¥ë¥°¥ê¥Ã¥×£¨¥×¥ê¥º¥à¥ª¥Õ¥§¥ó¥·¥Ö£©","CQR Prism"),
-        new("frontSight","5bc09a30d4351e00367fb7c8","MCX-SPEAR flip-up front sight (Prism Offensive)","MCX SPEAR·­×ªÊ½×¼ĞÇ£¨Àâ¾µ¹¥ÊÆ£©","MCX-SPEAR ÕÛ¤ê®’¤ßÊ½¥Õ¥í¥ó¥È¥µ¥¤¥È£¨¥×¥ê¥º¥à¥ª¥Õ¥§¥ó¥·¥Ö£©","Prism FS"),
-        new("rearSight","5bc09a18d4351e003562b68e","MCX-SPEAR flip-up rear sight (Prism Offensive)","MCX SPEAR·­×ªÊ½ÕÕÃÅ£¨Àâ¾µ¹¥ÊÆ£©","MCX-SPEAR ÕÛ¤ê®’¤ßÊ½¥ê¥¢¥µ¥¤¥È£¨¥×¥ê¥º¥à¥ª¥Õ¥§¥ó¥·¥Ö£©","Prism RS")];
-    record Balance(int Width, int Height, double Weight, double Ergo, double Recoil, string En, string Zh, string Ja);
+
+    static readonly Part[] Parts =
+    [
+        new(
+            "lower",
+            "65290f395ae2ae97b80fdf2d",
+            "SIG MCX-SPEAR 6.8x51 assault rifle (Prism Offensive)",
+            "SIG MCX SPEAR 6.8x51çªå‡»æ­¥æªï¼ˆæ£±é•œæ”»åŠ¿ï¼‰",
+            "SIG MCX-SPEAR 6.8x51 ã‚¢ã‚µãƒ«ãƒˆãƒ©ã‚¤ãƒ•ãƒ«ï¼ˆãƒ—ãƒªã‚ºãƒ ã‚ªãƒ•ã‚§ãƒ³ã‚·ãƒ–ï¼‰",
+            "M7 Prism"
+        ),
+        new(
+            "upper",
+            "6529119424cbe3c74a05e5bb",
+            "HAAVK Industries M7 6.8x51 upper receiver (Prism Offensive)",
+            "HAAVK Industries M7 6.8x51ä¸ŠæœºåŒ£ï¼ˆæ£±é•œæ”»åŠ¿ï¼‰",
+            "HAAVK Industries M7 6.8x51 ã‚¢ãƒƒãƒ‘ãƒ¼ãƒ¬ã‚·ãƒ¼ãƒãƒ¼ï¼ˆãƒ—ãƒªã‚ºãƒ ã‚ªãƒ•ã‚§ãƒ³ã‚·ãƒ–ï¼‰",
+            "Prism 6.8"
+        ),
+        new(
+            "mag",
+            "65293c38fc460e50a509cb25",
+            "HAAVK Industries M7 6.8x51 20-round magazine (Prism Offensive)",
+            "HAAVK Industries M7 6.8x51 20å‘å¼¹åŒ£ï¼ˆæ£±é•œæ”»åŠ¿ï¼‰",
+            "HAAVK Industries M7 6.8x51 20é€£ãƒã‚¬ã‚¸ãƒ³ï¼ˆãƒ—ãƒªã‚ºãƒ ã‚ªãƒ•ã‚§ãƒ³ã‚·ãƒ–ï¼‰",
+            "Prism 20"
+        ),
+        new(
+            "longMag",
+            "65293c7a17e14363030ad308",
+            "HAAVK Industries M7 6.8x51 30-round magazine (Prism Offensive)",
+            "HAAVK Industries M7 6.8x51 30å‘å¼¹åŒ£ï¼ˆæ£±é•œæ”»åŠ¿ï¼‰",
+            "HAAVK Industries M7 6.8x51 30é€£ãƒã‚¬ã‚¸ãƒ³ï¼ˆãƒ—ãƒªã‚ºãƒ ã‚ªãƒ•ã‚§ãƒ³ã‚·ãƒ–ï¼‰",
+            "Prism 30"
+        ),
+        new(
+            "charge",
+            "6529109524cbe3c74a05e5b7",
+            "HAAVK Industries M7 charging handle (Prism Offensive)",
+            "HAAVK Industries M7æ‹‰æœºæŸ„ï¼ˆæ£±é•œæ”»åŠ¿ï¼‰",
+            "HAAVK Industries M7 ãƒãƒ£ãƒ¼ã‚¸ãƒ³ã‚°ãƒãƒ³ãƒ‰ãƒ«ï¼ˆãƒ—ãƒªã‚ºãƒ ã‚ªãƒ•ã‚§ãƒ³ã‚·ãƒ–ï¼‰",
+            "Prism CH"
+        ),
+        new(
+            "stock",
+            "6529348224cbe3c74a05e5c4",
+            "HAAVK Industries M7 Strike stock (Prism Offensive)",
+            "HAAVK Industries M7 Strikeæªæ‰˜ï¼ˆæ£±é•œæ”»åŠ¿ï¼‰",
+            "HAAVK Industries M7 Strike ã‚¹ãƒˆãƒƒã‚¯ï¼ˆãƒ—ãƒªã‚ºãƒ ã‚ªãƒ•ã‚§ãƒ³ã‚·ãƒ–ï¼‰",
+            "Strike"
+        ),
+        new(
+            "grip",
+            "652911675ae2ae97b80fdf3c",
+            "HAAVK Industries M7 pistol grip (Prism Offensive)",
+            "HAAVK Industries M7æ‰‹æªå¼æ¡æŠŠï¼ˆæ£±é•œæ”»åŠ¿ï¼‰",
+            "HAAVK Industries M7 ãƒ”ã‚¹ãƒˆãƒ«ã‚°ãƒªãƒƒãƒ—ï¼ˆãƒ—ãƒªã‚ºãƒ ã‚ªãƒ•ã‚§ãƒ³ã‚·ãƒ–ï¼‰",
+            "Prism PG"
+        ),
+        new(
+            "guard",
+            "652910ef50dc782999054b97",
+            "HAAVK Industries M7 long handguard (Prism Offensive)",
+            "HAAVK Industries M7é•¿æŠ¤æœ¨ï¼ˆæ£±é•œæ”»åŠ¿ï¼‰",
+            "HAAVK Industries M7 ãƒ­ãƒ³ã‚°ãƒãƒ³ãƒ‰ã‚¬ãƒ¼ãƒ‰ï¼ˆãƒ—ãƒªã‚ºãƒ ã‚ªãƒ•ã‚§ãƒ³ã‚·ãƒ–ï¼‰",
+            "Prism HG"
+        ),
+        new(
+            "barrel",
+            "652910565ae2ae97b80fdf35",
+            "HAAVK Industries M7 6.8x51 13 inch barrel (Prism Offensive)",
+            "HAAVK Industries M7 6.8x51 13è‹±å¯¸æªç®¡ï¼ˆæ£±é•œæ”»åŠ¿ï¼‰",
+            "HAAVK Industries M7 6.8x51 13ã‚¤ãƒ³ãƒãƒãƒ¬ãƒ«ï¼ˆãƒ—ãƒªã‚ºãƒ ã‚ªãƒ•ã‚§ãƒ³ã‚·ãƒ–ï¼‰",
+            "Prism 13\""
+        ),
+        new(
+            "muzzle",
+            "6529113b5ae2ae97b80fdf39",
+            "HAAVK Industries M7 6.8x51 muzzle brake (Prism Offensive)",
+            "HAAVK Industries M7 6.8x51åˆ¶é€€å™¨ï¼ˆæ£±é•œæ”»åŠ¿ï¼‰",
+            "HAAVK Industries M7 6.8x51 ãƒã‚ºãƒ«ãƒ–ãƒ¬ãƒ¼ã‚­ï¼ˆãƒ—ãƒªã‚ºãƒ ã‚ªãƒ•ã‚§ãƒ³ã‚·ãƒ–ï¼‰",
+            "Prism MB"
+        ),
+        new(
+            "hydra",
+            "65392f611406374f82152ba5",
+            "HAAVK Industries Multi-Purpose Tactical Riser (Prism Offensive)",
+            "HAAVK Industries å¤šç”¨é€”æˆ˜æœ¯å¢é«˜æ¶ï¼ˆæ£±é•œæ”»åŠ¿ï¼‰",
+            "HAAVK Industries å¤šç›®çš„ã‚¿ã‚¯ãƒ†ã‚£ã‚«ãƒ«ãƒ©ã‚¤ã‚¶ãƒ¼ï¼ˆãƒ—ãƒªã‚ºãƒ ã‚ªãƒ•ã‚§ãƒ³ã‚·ãƒ–ï¼‰",
+            "MPT Riser"
+        ),
+        new(
+            "foregrip",
+            "5a7dbfc1159bd40016548fde",
+            "HAAVK Industries CQR tactical foregrip (Prism Offensive)",
+            "HAAVK Industries CQR æˆ˜æœ¯å‰æ¡æŠŠï¼ˆæ£±é•œæ”»åŠ¿ï¼‰",
+            "HAAVK Industries CQR ã‚¿ã‚¯ãƒ†ã‚£ã‚«ãƒ«ã‚°ãƒªãƒƒãƒ—ï¼ˆãƒ—ãƒªã‚ºãƒ ã‚ªãƒ•ã‚§ãƒ³ã‚·ãƒ–ï¼‰",
+            "CQR Prism"
+        ),
+        new(
+            "frontSight",
+            "5bc09a30d4351e00367fb7c8",
+            "MCX-SPEAR flip-up front sight (Prism Offensive)",
+            "MCX SPEARç¿»è½¬å¼å‡†æ˜Ÿï¼ˆæ£±é•œæ”»åŠ¿ï¼‰",
+            "MCX-SPEAR æŠ˜ã‚Šç•³ã¿å¼ãƒ•ãƒ­ãƒ³ãƒˆã‚µã‚¤ãƒˆï¼ˆãƒ—ãƒªã‚ºãƒ ã‚ªãƒ•ã‚§ãƒ³ã‚·ãƒ–ï¼‰",
+            "Prism FS"
+        ),
+        new(
+            "rearSight",
+            "5bc09a18d4351e003562b68e",
+            "MCX-SPEAR flip-up rear sight (Prism Offensive)",
+            "MCX SPEARç¿»è½¬å¼ç…§é—¨ï¼ˆæ£±é•œæ”»åŠ¿ï¼‰",
+            "MCX-SPEAR æŠ˜ã‚Šç•³ã¿å¼ãƒªã‚¢ã‚µã‚¤ãƒˆï¼ˆãƒ—ãƒªã‚ºãƒ ã‚ªãƒ•ã‚§ãƒ³ã‚·ãƒ–ï¼‰",
+            "Prism RS"
+        ),
+    ];
+
+    record Balance(
+        int Width,
+        int Height,
+        double Weight,
+        double Ergo,
+        double Recoil,
+        string En,
+        string Zh,
+        string Ja
+    );
+
     static readonly Dictionary<string, Balance> Specs = new()
     {
-        ["lower"] = new(1, 1, 0.4, 46, 0, "A 6.8x51 SPEAR from the Prism Offensive collection. The lower receiver carries the finish pattern shared by its fitted Prism parts.", "Àâ¾µ¹¥ÊÆÏµÁĞµÄ 6.8¡Á51 SPEAR¡£Í¿×°Ä£°å±£´æÔÚÏÂ»úÏ»ÉÏ£¬°²×°µÄÀâ¾µÅä¼şËæÖ®ÅäÉ«¡£", "¥×¥ê¥º¥à¥ª¥Õ¥§¥ó¥·¥Ö¤Î6.8¡Á51 SPEAR¡£×°×Å¤·¤¿ŒŸÓÃ¥Ñ©`¥Ä¤ÎÅäÉ«¤Ï¥í¥¢¥ì¥·©`¥Ğ©`¤Î¥Ñ¥¿©`¥ó¤Ç›Q¤Ş¤ë¡£"),
-        ["upper"] = new(2, 1, 0.29, 8, -5, "The Prism upper receiver houses the bolt assembly and carries the top rail and rear display.", "Àâ¾µÉÏ»úÏ»ÈİÄÉÇ¹»ú×é¼ş£¬¶¥²¿ÉèÓĞµ¼¹ì£¬ºó·½ÅäÓĞÏÔÊ¾ÆÁ¡£", "¥Ü¥ë¥È™C˜‹¤ò…§¤á¤ëŒŸÓÃ¥¢¥Ã¥Ñ©`¡£ÉÏÃæ¤Ë¥ì©`¥ë¡¢áá²¿¤Ë¥Ç¥£¥¹¥×¥ì¥¤¤ò‚ä¤¨¤ë¡£"),
-        ["charge"] = new(1, 1, 0.04, 3.5, 0, "A removable charging handle for the Prism upper receiver. Its finish matches the fitted receiver.", "Àâ¾µÉÏ»úÏ»×¨ÓÃµÄ¿É²ğĞ¶À­»ú±ú£¬±íÃæËæÕûÇ¹Ä£°å±äÉ«¡£", "¥×¥ê¥º¥à¥¢¥Ã¥Ñ©`ŒŸÓÃ¤Î×ÅÍÑÊ½¥Á¥ã©`¥¸¥ó¥°¥Ï¥ó¥É¥ë¡£×°×Å¤¹¤ë¤È±¾Ìå¤ÈÍ¬¤¸ÅäÉ«¤Ë¤Ê¤ë¡£"),
-        ["mag"] = new(1, 2, 0.25, 0, 0, "A 20-round magazine with a transparent body that reveals the cartridges and follower.", "20 ·¢Í¸Ã÷µ¯Ï»£¬Í¸¹ıÏ»Ìå¿É¼ûµ¯ÁĞºÍÍĞµ¯°å¡£", "ÁĞ¤È¥Õ¥©¥í¥ï©`¤¬ÒŠ¤¨¤ëÍ¸Ã÷¥Ü¥Ç¥£¤Î20ßB¥Ş¥¬¥¸¥ó¡£"),
-        ["longMag"] = new(1, 2, 0.34, -2, 0, "An extended 30-round Prism magazine. The transparent housing exposes the spring and the full cartridge stack.", "¼Ó³¤ĞÍ 30 ·¢Àâ¾µµ¯Ï»£¬Í¸Ã÷Ï»ÌåÄÚ¿É¼ûµ¯»ÉºÍÕûÁĞµ¯Ò©¡£", "¥¹¥×¥ê¥ó¥°¤ÈÁĞ¤¬ÒŠ¤¨¤ë¡¢ÑÓéLĞÍ¤Î¥×¥ê¥º¥à30ßB¥Ş¥¬¥¸¥ó¡£"),
-        ["stock"] = new(2, 1, 0.46, 2, -25, "The Strike stock favors recoil control over handling. Its open frame takes the receiver pattern.", "Strike Ç¹ÍĞ²àÖØºó×ø¿ØÖÆ£¬ÈË»ú¼Ó³É½ÏµÍ¡£ïÎ¿Õ¿ò¼ÜËæ»úÏ»Ä£°åÅäÉ«¡£", "·´„Ó¤ÎÖÆÓù¤òÖØÒ•¤·¤¿Strike¥¹¥È¥Ã¥¯¡£Èâ’i¤­¤µ¤ì¤¿¥Õ¥ì©`¥à¤Ë¥ì¥·©`¥Ğ©`¤ÎÅäÉ«¤¬Èë¤ë¡£"),
-        ["grip"] = new(1, 1, 0.11, 15, 0, "A contoured Prism pistol grip with a pronounced palm shelf.", "Àâ¾µºóÎÕ°Ñ²ÉÓÃÌùºÏÕÆĞÎµÄÂÖÀª£¬ÏÂ¶Ë´øÓĞÕÆÍĞ¡£", "ÊÖ¤Î¤Ò¤é¤ËÑØ¤¦ĞÎ×´¤È¥Ñ©`¥à¥ì¥¹¥È¤ò‚ä¤¨¤¿¥×¥ê¥º¥àÓÃ¥Ô¥¹¥È¥ë¥°¥ê¥Ã¥×¡£"),
-        ["guard"] = new(3, 1, 0.37, 12, -3, "A long Prism handguard with mounting points for a foregrip and a folding front sight.", "Àâ¾µ³¤»¤Ä¾Ìá¹©Ç°ÎÕ°ÑºÍÕÛµş×¼ĞÇµÄ°²×°Î»¡£", "¥Õ¥©¥¢¥°¥ê¥Ã¥×¤ÈÕÛ¤ê®’¤ßÊ½¥Õ¥í¥ó¥È¥µ¥¤¥È¤ò×°×Å¤Ç¤­¤ë¥í¥ó¥°¥Ï¥ó¥É¥¬©`¥É¡£"),
-        ["barrel"] = new(3, 1, 0.52, -5, -5, "A 330 mm barrel chambered in 6.8x51 for the Prism upper receiver.", "Àâ¾µÉÏ»úÏ»×¨ÓÃµÄ 330 ºÁÃ×Ç¹¹Ü£¬¿Ú¾¶Îª 6.8¡Á51¡£", "¥×¥ê¥º¥à¥¢¥Ã¥Ñ©`ÓÃ¤Î330 mm¥Ğ¥ì¥ë¡£¿Ú¾¶¤Ï6.8¡Á51¡£"),
-        ["muzzle"] = new(1, 1, 0.115, -2, -12, "A stand-alone Prism muzzle brake. Its ports help control recoil. It has no suppressor mount.", "¶ÀÁ¢Ê½Àâ¾µÖÆÍËÆ÷£¬Í¨¹ıÅÅÆø¿Ú¼õÇáºó×ø£¬²»´øÏûÒôÆ÷½Ó¿Ú¡£", "·´„Ó¤òÒÖ¤¨¤ë…gÌåÊ½¤Î¥×¥ê¥º¥à¥Ş¥º¥ë¥Ö¥ì©`¥­¡£¥µ¥×¥ì¥Ã¥µ©`ÓÃ¥Ş¥¦¥ó¥È¤Ï‚ä¤¨¤Æ¤¤¤Ê¤¤¡£"),
-        ["hydra"] = new(1, 2, 0.15, 1, 0, "A raised platform for a compact optic with a separate mounting position for a tactical device.", "Îª½ô´ÕĞÍÃé¾ßÌá¹©Ì§¸ßµÄ°²×°Æ½Ì¨£¬²¢ÁíÉèÕ½ÊõÉè±¸°²×°Î»¡£", "Ğ¡ĞÍÕÕœÊÆ÷¤ÎÈ¡¤ê¸¶¤±Î»ÖÃ¤ò¸ß¤¯¤¹¤ë¥é¥¤¥¶©`¡£¥¿¥¯¥Æ¥£¥«¥ë¥Ç¥Ğ¥¤¥¹ÓÃ¤ÎÈ¡¤ê¸¶¤±²¿¤ò„e¤Ë‚ä¤¨¤ë¡£"),
-        ["foregrip"] = new(1, 2, 0.17, 4, -4, "A rail-mounted CQR foregrip with an angled, open frame and a broad supporting surface.", "µ¼¹ì°²×°Ê½ CQR Ç°ÎÕ°Ñ£¬ÇãĞ±µÄ¿ª·ÅÊ½¿ò¼ÜÌá¹©¿í´óµÄÖ§³ÅÃæ¡£", "ƒAĞ±¤·¤¿¥ª©`¥×¥ó¥Õ¥ì©`¥à¤ÈÚ¤¤Ö§³ÖÃæ¤ò³Ö¤Ä¥ì©`¥ë×°×ÅÊ½CQR¥Õ¥©¥¢¥°¥ê¥Ã¥×¡£"),
-        ["frontSight"] = new(1, 1, 0.034, 2, 0, "A folding rail-mounted front post for the Prism handguard.", "°²×°ÔÚÀâ¾µ»¤Ä¾µ¼¹ìÉÏµÄÕÛµşÊ½×¼ĞÇ¡£", "¥×¥ê¥º¥à¥Ï¥ó¥É¥¬©`¥É¤Î¥ì©`¥ë¤Ë×°×Å¤¹¤ëÕÛ¤ê®’¤ßÊ½¥Õ¥í¥ó¥È¥İ¥¹¥È¡£"),
-        ["rearSight"] = new(1, 1, 0.036, 2, 0, "A folding rear aperture for the receiver rail, paired with the Prism front post.", "°²×°ÓÚ»úÏ»µ¼¹ìµÄÕÛµşÊ½êè¿×ÕÕÃÅ£¬ÓëÀâ¾µ×¼ĞÇÅäÌ×¡£", "¥×¥ê¥º¥à¥Õ¥í¥ó¥È¥µ¥¤¥È¤È½M¤ßºÏ¤ï¤»¤ÆÊ¹¤¦¡¢¥ì¥·©`¥Ğ©`¥ì©`¥ëÓÃ¤ÎÕÛ¤ê®’¤ßÊ½¥ê¥¢¥µ¥¤¥È¡£"),
+        ["lower"] = new(
+            1,
+            1,
+            0.4,
+            46,
+            0,
+            "A 6.8x51 SPEAR from the Prism Offensive collection. The lower receiver carries the finish pattern shared by its fitted Prism parts.",
+            "æ£±é•œæ”»åŠ¿ç³»åˆ—çš„ 6.8Ã—51 SPEARã€‚æ¶‚è£…æ¨¡æ¿ä¿å­˜åœ¨ä¸‹æœºåŒ£ä¸Šï¼Œå®‰è£…çš„æ£±é•œé…ä»¶éšä¹‹é…è‰²ã€‚",
+            "ãƒ—ãƒªã‚ºãƒ ã‚ªãƒ•ã‚§ãƒ³ã‚·ãƒ–ã®6.8Ã—51 SPEARã€‚è£…ç€ã—ãŸå°‚ç”¨ãƒ‘ãƒ¼ãƒ„ã®é…è‰²ã¯ãƒ­ã‚¢ãƒ¬ã‚·ãƒ¼ãƒãƒ¼ã®ãƒ‘ã‚¿ãƒ¼ãƒ³ã§æ±ºã¾ã‚‹ã€‚"
+        ),
+        ["upper"] = new(
+            2,
+            1,
+            0.29,
+            8,
+            -5,
+            "The Prism upper receiver houses the bolt assembly and carries the top rail and rear display.",
+            "æ£±é•œä¸ŠæœºåŒ£å®¹çº³æªæœºç»„ä»¶ï¼Œé¡¶éƒ¨è®¾æœ‰å¯¼è½¨ï¼Œåæ–¹é…æœ‰æ˜¾ç¤ºå±ã€‚",
+            "ãƒœãƒ«ãƒˆæ©Ÿæ§‹ã‚’åã‚ã‚‹å°‚ç”¨ã‚¢ãƒƒãƒ‘ãƒ¼ã€‚ä¸Šé¢ã«ãƒ¬ãƒ¼ãƒ«ã€å¾Œéƒ¨ã«ãƒ‡ã‚£ã‚¹ãƒ—ãƒ¬ã‚¤ã‚’å‚™ãˆã‚‹ã€‚"
+        ),
+        ["charge"] = new(
+            1,
+            1,
+            0.04,
+            3.5,
+            0,
+            "A removable charging handle for the Prism upper receiver. Its finish matches the fitted receiver.",
+            "æ£±é•œä¸ŠæœºåŒ£ä¸“ç”¨çš„å¯æ‹†å¸æ‹‰æœºæŸ„ï¼Œè¡¨é¢éšæ•´æªæ¨¡æ¿å˜è‰²ã€‚",
+            "ãƒ—ãƒªã‚ºãƒ ã‚¢ãƒƒãƒ‘ãƒ¼å°‚ç”¨ã®ç€è„±å¼ãƒãƒ£ãƒ¼ã‚¸ãƒ³ã‚°ãƒãƒ³ãƒ‰ãƒ«ã€‚è£…ç€ã™ã‚‹ã¨æœ¬ä½“ã¨åŒã˜é…è‰²ã«ãªã‚‹ã€‚"
+        ),
+        ["mag"] = new(
+            1,
+            2,
+            0.25,
+            0,
+            0,
+            "A 20-round magazine with a transparent body that reveals the cartridges and follower.",
+            "20 å‘é€æ˜å¼¹åŒ£ï¼Œé€è¿‡åŒ£ä½“å¯è§å¼¹åˆ—å’Œæ‰˜å¼¹æ¿ã€‚",
+            "å¼¾åˆ—ã¨ãƒ•ã‚©ãƒ­ãƒ¯ãƒ¼ãŒè¦‹ãˆã‚‹é€æ˜ãƒœãƒ‡ã‚£ã®20é€£ãƒã‚¬ã‚¸ãƒ³ã€‚"
+        ),
+        ["longMag"] = new(
+            1,
+            2,
+            0.34,
+            -2,
+            0,
+            "An extended 30-round Prism magazine. The transparent housing exposes the spring and the full cartridge stack.",
+            "åŠ é•¿å‹ 30 å‘æ£±é•œå¼¹åŒ£ï¼Œé€æ˜åŒ£ä½“å†…å¯è§å¼¹ç°§å’Œæ•´åˆ—å¼¹è¯ã€‚",
+            "ã‚¹ãƒ—ãƒªãƒ³ã‚°ã¨å¼¾åˆ—ãŒè¦‹ãˆã‚‹ã€å»¶é•·å‹ã®ãƒ—ãƒªã‚ºãƒ 30é€£ãƒã‚¬ã‚¸ãƒ³ã€‚"
+        ),
+        ["stock"] = new(
+            2,
+            1,
+            0.46,
+            2,
+            -25,
+            "The Strike stock favors recoil control over handling. Its open frame takes the receiver pattern.",
+            "Strike æªæ‰˜ä¾§é‡ååæ§åˆ¶ï¼ŒäººæœºåŠ æˆè¾ƒä½ã€‚é•‚ç©ºæ¡†æ¶éšæœºåŒ£æ¨¡æ¿é…è‰²ã€‚",
+            "åå‹•ã®åˆ¶å¾¡ã‚’é‡è¦–ã—ãŸStrikeã‚¹ãƒˆãƒƒã‚¯ã€‚è‚‰æŠœãã•ã‚ŒãŸãƒ•ãƒ¬ãƒ¼ãƒ ã«ãƒ¬ã‚·ãƒ¼ãƒãƒ¼ã®é…è‰²ãŒå…¥ã‚‹ã€‚"
+        ),
+        ["grip"] = new(
+            1,
+            1,
+            0.11,
+            15,
+            0,
+            "A contoured Prism pistol grip with a pronounced palm shelf.",
+            "æ£±é•œåæ¡æŠŠé‡‡ç”¨è´´åˆæŒå½¢çš„è½®å»“ï¼Œä¸‹ç«¯å¸¦æœ‰æŒæ‰˜ã€‚",
+            "æ‰‹ã®ã²ã‚‰ã«æ²¿ã†å½¢çŠ¶ã¨ãƒ‘ãƒ¼ãƒ ãƒ¬ã‚¹ãƒˆã‚’å‚™ãˆãŸãƒ—ãƒªã‚ºãƒ ç”¨ãƒ”ã‚¹ãƒˆãƒ«ã‚°ãƒªãƒƒãƒ—ã€‚"
+        ),
+        ["guard"] = new(
+            3,
+            1,
+            0.37,
+            12,
+            -3,
+            "A long Prism handguard with mounting points for a foregrip and a folding front sight.",
+            "æ£±é•œé•¿æŠ¤æœ¨æä¾›å‰æ¡æŠŠå’ŒæŠ˜å å‡†æ˜Ÿçš„å®‰è£…ä½ã€‚",
+            "ãƒ•ã‚©ã‚¢ã‚°ãƒªãƒƒãƒ—ã¨æŠ˜ã‚Šç•³ã¿å¼ãƒ•ãƒ­ãƒ³ãƒˆã‚µã‚¤ãƒˆã‚’è£…ç€ã§ãã‚‹ãƒ­ãƒ³ã‚°ãƒãƒ³ãƒ‰ã‚¬ãƒ¼ãƒ‰ã€‚"
+        ),
+        ["barrel"] = new(
+            3,
+            1,
+            0.52,
+            -5,
+            -5,
+            "A 330 mm barrel chambered in 6.8x51 for the Prism upper receiver.",
+            "æ£±é•œä¸ŠæœºåŒ£ä¸“ç”¨çš„ 330 æ¯«ç±³æªç®¡ï¼Œå£å¾„ä¸º 6.8Ã—51ã€‚",
+            "ãƒ—ãƒªã‚ºãƒ ã‚¢ãƒƒãƒ‘ãƒ¼ç”¨ã®330 mmãƒãƒ¬ãƒ«ã€‚å£å¾„ã¯6.8Ã—51ã€‚"
+        ),
+        ["muzzle"] = new(
+            1,
+            1,
+            0.115,
+            -2,
+            -12,
+            "A stand-alone Prism muzzle brake. Its ports help control recoil. It has no suppressor mount.",
+            "ç‹¬ç«‹å¼æ£±é•œåˆ¶é€€å™¨ï¼Œé€šè¿‡æ’æ°”å£å‡è½»ååï¼Œä¸å¸¦æ¶ˆéŸ³å™¨æ¥å£ã€‚",
+            "åå‹•ã‚’æŠ‘ãˆã‚‹å˜ä½“å¼ã®ãƒ—ãƒªã‚ºãƒ ãƒã‚ºãƒ«ãƒ–ãƒ¬ãƒ¼ã‚­ã€‚ã‚µãƒ—ãƒ¬ãƒƒã‚µãƒ¼ç”¨ãƒã‚¦ãƒ³ãƒˆã¯å‚™ãˆã¦ã„ãªã„ã€‚"
+        ),
+        ["hydra"] = new(
+            1,
+            2,
+            0.15,
+            1,
+            0,
+            "A raised platform for a compact optic with a separate mounting position for a tactical device.",
+            "ä¸ºç´§å‡‘å‹ç„å…·æä¾›æŠ¬é«˜çš„å®‰è£…å¹³å°ï¼Œå¹¶å¦è®¾æˆ˜æœ¯è®¾å¤‡å®‰è£…ä½ã€‚",
+            "å°å‹ç…§æº–å™¨ã®å–ã‚Šä»˜ã‘ä½ç½®ã‚’é«˜ãã™ã‚‹ãƒ©ã‚¤ã‚¶ãƒ¼ã€‚ã‚¿ã‚¯ãƒ†ã‚£ã‚«ãƒ«ãƒ‡ãƒã‚¤ã‚¹ç”¨ã®å–ã‚Šä»˜ã‘éƒ¨ã‚’åˆ¥ã«å‚™ãˆã‚‹ã€‚"
+        ),
+        ["foregrip"] = new(
+            1,
+            2,
+            0.17,
+            4,
+            -4,
+            "A rail-mounted CQR foregrip with an angled, open frame and a broad supporting surface.",
+            "å¯¼è½¨å®‰è£…å¼ CQR å‰æ¡æŠŠï¼Œå€¾æ–œçš„å¼€æ”¾å¼æ¡†æ¶æä¾›å®½å¤§çš„æ”¯æ’‘é¢ã€‚",
+            "å‚¾æ–œã—ãŸã‚ªãƒ¼ãƒ—ãƒ³ãƒ•ãƒ¬ãƒ¼ãƒ ã¨åºƒã„æ”¯æŒé¢ã‚’æŒã¤ãƒ¬ãƒ¼ãƒ«è£…ç€å¼CQRãƒ•ã‚©ã‚¢ã‚°ãƒªãƒƒãƒ—ã€‚"
+        ),
+        ["frontSight"] = new(
+            1,
+            1,
+            0.034,
+            2,
+            0,
+            "A folding rail-mounted front post for the Prism handguard.",
+            "å®‰è£…åœ¨æ£±é•œæŠ¤æœ¨å¯¼è½¨ä¸Šçš„æŠ˜å å¼å‡†æ˜Ÿã€‚",
+            "ãƒ—ãƒªã‚ºãƒ ãƒãƒ³ãƒ‰ã‚¬ãƒ¼ãƒ‰ã®ãƒ¬ãƒ¼ãƒ«ã«è£…ç€ã™ã‚‹æŠ˜ã‚Šç•³ã¿å¼ãƒ•ãƒ­ãƒ³ãƒˆãƒã‚¹ãƒˆã€‚"
+        ),
+        ["rearSight"] = new(
+            1,
+            1,
+            0.036,
+            2,
+            0,
+            "A folding rear aperture for the receiver rail, paired with the Prism front post.",
+            "å®‰è£…äºæœºåŒ£å¯¼è½¨çš„æŠ˜å å¼è§‡å­”ç…§é—¨ï¼Œä¸æ£±é•œå‡†æ˜Ÿé…å¥—ã€‚",
+            "ãƒ—ãƒªã‚ºãƒ ãƒ•ãƒ­ãƒ³ãƒˆã‚µã‚¤ãƒˆã¨çµ„ã¿åˆã‚ã›ã¦ä½¿ã†ã€ãƒ¬ã‚·ãƒ¼ãƒãƒ¼ãƒ¬ãƒ¼ãƒ«ç”¨ã®æŠ˜ã‚Šç•³ã¿å¼ãƒªã‚¢ã‚µã‚¤ãƒˆã€‚"
+        ),
     };
-    internal static readonly Dictionary<string, string> Variants = Parts.ToDictionary(p => p.Donor, p => Id(p.Key));
-    static readonly (string Parent, string Slot, string Child)[] Fit = [
-        ("lower","mod_reciever","upper"),("lower","mod_magazine","mag"),("lower","mod_stock_000","stock"),("lower","mod_pistol_grip","grip"),
-        ("upper","mod_charge","charge"),("upper","mod_handguard","guard"),("upper","mod_barrel","barrel"),("barrel","mod_muzzle","muzzle")];
+    internal static readonly Dictionary<string, string> Variants = Parts.ToDictionary(
+        p => p.Donor,
+        p => Id(p.Key)
+    );
+    static readonly (string Parent, string Slot, string Child)[] Fit =
+    [
+        ("lower", "mod_reciever", "upper"),
+        ("lower", "mod_magazine", "mag"),
+        ("lower", "mod_stock_000", "stock"),
+        ("lower", "mod_pistol_grip", "grip"),
+        ("upper", "mod_charge", "charge"),
+        ("upper", "mod_handguard", "guard"),
+        ("upper", "mod_barrel", "barrel"),
+        ("barrel", "mod_muzzle", "muzzle"),
+    ];
+
     static string Template(string key) => key.Length == 24 ? key : Id(key);
+
+    internal const string Collector = "5c51aac186f77432ea65c552";
+    internal const string Fence = "579dc571d53a0658a154fbec";
+    internal const string GiftLine = "Good work. You earned this. Consider it a present.";
+    internal static string GiftMessage => Id("collector/message") + " successMessageText";
+
+    static List<Item> Assembly(string ns, MongoId root)
+    {
+        var nodes = new Dictionary<string, MongoId> { ["lower"] = root };
+        var parts = new List<Item>();
+        foreach (var (parent, slot, child) in Fit)
+        {
+            var id = Id(ns + "/" + child);
+            nodes[child] = id;
+            parts.Add(
+                new Item
+                {
+                    Id = id,
+                    Template = Template(child),
+                    ParentId = nodes[parent],
+                    SlotId = slot,
+                }
+            );
+        }
+        return parts;
+    }
+
+    internal static List<Item> CandyGift(string ns, MongoId root) =>
+        [
+            new Item
+            {
+                Id = root,
+                Template = Id("lower"),
+                Upd = new()
+                {
+                    StackObjectsCount = 1,
+                    SpawnedInSession = true,
+                    ExtensionData = new() { ["HawksM7PrismTemplate"] = 90001 },
+                },
+            },
+            .. Assembly(ns, root),
+        ];
+
     public Task OnLoadAsync(CancellationToken cancellationToken)
     {
         foreach (var p in Parts)
         {
             var spec = Specs[p.Key];
-            var donor = templates.Items[p.Donor]; var book = templates.Handbook.Items.Single(b => b.Id == donor.Id);
-            var result = custom.CreateItemFromClone(new NewItemFromCloneDetails
-            {
-                ItemTplToClone = donor.Id,
-                NewId = Id(p.Key),
-                NewItemName = "m7_prism_" + p.Key,
-                ParentId = donor.Parent,
-                HandbookParentId = book.ParentId,
-                HandbookPriceRoubles = book.Price * 2,
-                FleaPriceRoubles = 2 * templates.Prices.GetValueOrDefault(donor.Id, Convert.ToDouble(book.Price)),
-                AddToHandbook = true,
-                AddToFleaPriceDb = true,
-                Locales = new() { ["en"] = new() { Name = p.En, ShortName = p.Short, Description = spec.En }, ["ch"] = new() { Name = p.Zh, ShortName = p.Short, Description = spec.Zh }, ["jp"] = new() { Name = p.Ja, ShortName = p.Short, Description = spec.Ja } }
-            });
-            if (!result.Success) throw new InvalidDataException(string.Join(", ", result.Errors));
+            var donor = templates.Items[p.Donor];
+            var book = templates.Handbook.Items.Single(b => b.Id == donor.Id);
+            var result = custom.CreateItemFromClone(
+                new NewItemFromCloneDetails
+                {
+                    ItemTplToClone = donor.Id,
+                    NewId = Id(p.Key),
+                    NewItemName = "m7_prism_" + p.Key,
+                    ParentId = donor.Parent,
+                    HandbookParentId = book.ParentId,
+                    HandbookPriceRoubles = book.Price * 2,
+                    FleaPriceRoubles =
+                        2
+                        * templates.Prices.GetValueOrDefault(
+                            donor.Id,
+                            Convert.ToDouble(book.Price)
+                        ),
+                    AddToHandbook = true,
+                    AddToFleaPriceDb = true,
+                    Locales = new()
+                    {
+                        ["en"] = new()
+                        {
+                            Name = p.En,
+                            ShortName = p.Short,
+                            Description = spec.En,
+                        },
+                        ["ch"] = new()
+                        {
+                            Name = p.Zh,
+                            ShortName = p.Short,
+                            Description = spec.Zh,
+                        },
+                        ["jp"] = new()
+                        {
+                            Name = p.Ja,
+                            ShortName = p.Short,
+                            Description = spec.Ja,
+                        },
+                    },
+                }
+            );
+            if (!result.Success)
+                throw new InvalidDataException(string.Join(", ", result.Errors));
             var prop = templates.Items[Id(p.Key)].Properties!;
-            prop.Prefab = prop.Prefab! with { Path = "hawks_prism_" + p.Key.ToLowerInvariant() + ".bundle" };
+            prop.Prefab = prop.Prefab! with
+            {
+                Path = "hawks_prism_" + p.Key.ToLowerInvariant() + ".bundle",
+            };
             prop.Width = spec.Width;
             prop.Height = spec.Height;
             prop.Weight = spec.Weight;
             prop.Ergonomics = spec.Ergo;
-            if (p.Key != "lower") prop.Recoil = spec.Recoil;
+            if (p.Key != "lower")
+                prop.Recoil = spec.Recoil;
             if (p.Key == "stock")
             {
                 prop.ExtraSizeRight = 1;
@@ -92,82 +437,240 @@ public sealed class Catalog(CustomItemService custom, TemplateTable templates, G
                 prop.CheckTimeModifier = -15;
                 prop.LoadUnloadModifier = -10;
             }
-            foreach (var s in prop.Slots ?? []) { s.Id = Id(p.Key + "/" + s.Name); s.Parent = Id(p.Key); }
+            foreach (var s in prop.Slots ?? [])
+            {
+                s.Id = Id(p.Key + "/" + s.Name);
+                s.Parent = Id(p.Key);
+            }
             if (p.Key == "barrel")
             {
                 // Mounted muzzle socket sits 246 mm farther forward than on the SPEAR donor.
                 prop.ExtraSizeLeft = 4;
                 prop.Slots = [.. prop.Slots!.Where(s => s.Name != "mod_gas_block")];
             }
-            foreach (var s in prop.Cartridges ?? []) { s.Id = Id(p.Key + "/" + s.Name); s.Parent = Id(p.Key); }
-            foreach (var s in prop.Chambers ?? []) { s.Id = Id(p.Key + "/" + s.Name); s.Parent = Id(p.Key); }
-            if (p.Key == "longMag") prop.Cartridges!.Single().MaxCount = 30;
-            if (p.Key is "stock" or "muzzle") prop.Slots = [];
+            foreach (var s in prop.Cartridges ?? [])
+            {
+                s.Id = Id(p.Key + "/" + s.Name);
+                s.Parent = Id(p.Key);
+            }
+            foreach (var s in prop.Chambers ?? [])
+            {
+                s.Id = Id(p.Key + "/" + s.Name);
+                s.Parent = Id(p.Key);
+            }
+            if (p.Key == "longMag")
+                prop.Cartridges!.Single().MaxCount = 30;
+            if (p.Key is "stock" or "muzzle")
+                prop.Slots = [];
         }
         var guard = templates.Items[Id("guard")].Properties!;
         guard.Slots = [.. guard.Slots!.Where(s => s.Name is "mod_foregrip" or "mod_sight_front")];
-        var rail = templates.Items["5b7be4895acfc400170e2dd5"].Properties!.Slots!.Single(s => s.Name == "mod_foregrip");
+        var rail = templates
+            .Items["5b7be4895acfc400170e2dd5"]
+            .Properties!.Slots!.Single(s => s.Name == "mod_foregrip");
         var nativeRailFilter = rail.Properties!.Filters!.Single().Filter!;
-        foreach (var filter in guard.Slots.Single(s => s.Name == "mod_foregrip").Properties!.Filters!)
+        foreach (
+            var filter in guard.Slots.Single(s => s.Name == "mod_foregrip").Properties!.Filters!
+        )
             filter.Filter = [.. nativeRailFilter];
         foreach (var item in templates.Items.Values)
-            foreach (var slot in item.Properties?.Slots ?? [])
-                if (slot.Name == "mod_foregrip")
-                    foreach (var filter in slot.Properties!.Filters!)
-                        if (filter.Filter!.Contains("5a7dbfc1159bd40016548fde")) filter.Filter.Add(Id("foregrip"));
+        foreach (var slot in item.Properties?.Slots ?? [])
+            if (slot.Name == "mod_foregrip")
+                foreach (var filter in slot.Properties!.Filters!)
+                    if (filter.Filter!.Contains("5a7dbfc1159bd40016548fde"))
+                        filter.Filter.Add(Id("foregrip"));
         var lower = templates.Items[Id("lower")].Properties!;
         var upper = templates.Items[Id("upper")].Properties!;
         var handle = lower.Slots!.Single(s => s.Name == "mod_charge");
         lower.Slots = [.. lower.Slots!.Where(s => s != handle)];
-        handle.Parent = Id("upper"); handle.Id = Id("upper/mod_charge");
-        foreach (var filter in handle.Properties!.Filters!) filter.Filter = [Id("charge")];
+        handle.Parent = Id("upper");
+        handle.Id = Id("upper/mod_charge");
+        foreach (var filter in handle.Properties!.Filters!)
+            filter.Filter = [Id("charge")];
         upper.Slots = [.. upper.Slots!, handle];
         foreach (var (parent, slot, child) in Fit)
         {
-            var filters = templates.Items[Id(parent)].Properties!.Slots!.Single(s => s.Name == slot).Properties!.Filters!;
+            var filters = templates
+                .Items[Id(parent)]
+                .Properties!.Slots!.Single(s => s.Name == slot)
+                .Properties!.Filters!;
             foreach (var f in filters)
             {
-                if (slot == "mod_magazine") f.Filter!.Add(Id("longMag"));
-                if (slot is "mod_muzzle" or "mod_magazine") f.Filter!.Add(Template(child));
-                else f.Filter = [Template(child)];
+                if (slot == "mod_magazine")
+                    f.Filter!.Add(Id("longMag"));
+                if (slot is "mod_muzzle" or "mod_magazine")
+                    f.Filter!.Add(Template(child));
+                else
+                    f.Filter = [Template(child)];
             }
         }
-        foreach (var (parent, slot, child) in new[] { ("guard", "mod_foregrip", "foregrip"), ("guard", "mod_sight_front", "frontSight"), ("upper", "mod_sight_rear", "rearSight"), ("upper", "mod_scope", "hydra") })
+        foreach (
+            var (parent, slot, child) in new[]
+            {
+                ("guard", "mod_foregrip", "foregrip"),
+                ("guard", "mod_sight_front", "frontSight"),
+                ("upper", "mod_sight_rear", "rearSight"),
+                ("upper", "mod_scope", "hydra"),
+            }
+        )
         {
-            foreach (var filter in templates.Items[Id(parent)].Properties!.Slots!.Single(s => s.Name == slot).Properties!.Filters!)
+            foreach (
+                var filter in templates
+                    .Items[Id(parent)]
+                    .Properties!.Slots!.Single(s => s.Name == slot)
+                    .Properties!.Filters!
+            )
                 filter.Filter!.Add(Id(child));
         }
-        var railScopes = templates.Items["5c064c400db834001d23f468"].Properties!.Slots!.Single(s => s.Name == "mod_scope").Properties!.Filters!;
-        foreach (var filter in templates.Items[Id("hydra")].Properties!.Slots!.Single(s => s.Name == "mod_scope").Properties!.Filters!)
+        var railScopes = templates
+            .Items["5c064c400db834001d23f468"]
+            .Properties!.Slots!.Single(s => s.Name == "mod_scope")
+            .Properties!.Filters!;
+        foreach (
+            var filter in templates
+                .Items[Id("hydra")]
+                .Properties!.Slots!.Single(s => s.Name == "mod_scope")
+                .Properties!.Filters!
+        )
             filter.Filter!.UnionWith(railScopes.SelectMany(f => f.Filter!));
-        var mastery = globals.Configuration.Mastering.FirstOrDefault(s => s.Templates.Contains(Parts[0].Donor));
-        if (mastery != null && !mastery.Templates.Contains(Id("lower"))) mastery.Templates = [.. mastery.Templates, Id("lower")];
-        List<Item> Assembly(string ns, MongoId root)
+        var mastery = globals.Configuration.Mastering.FirstOrDefault(s =>
+            s.Templates.Contains(Parts[0].Donor)
+        );
+        if (mastery != null && !mastery.Templates.Contains(Id("lower")))
+            mastery.Templates = [.. mastery.Templates, Id("lower")];
+        var preset = Id("preset");
+        var root = Id("preset/root");
+        globals.ItemPresets[preset] = new Preset
         {
-            var nodes = new Dictionary<string, MongoId> { { "lower", root } }; var list = new List<Item>();
-            foreach (var (parent, slot, child) in Fit) { var id = Id(ns + "/" + child); nodes[child] = id; list.Add(new() { Id = id, Template = Template(child), ParentId = nodes[parent], SlotId = slot }); }
-            return list;
-        }
-        var preset = Id("preset"); var root = Id("preset/root");
-        globals.ItemPresets[preset] = new Preset { Id = preset, Type = "Preset", Name = Parts[0].En, Encyclopedia = Id("lower"), Parent = root, ChangeWeaponName = false, Items = [new() { Id = root, Template = Id("lower") }, .. Assembly("preset", root)] };
-        var shop = traders.GetTrader("5935c25fb3acc3127c3d8cd9")!.Assort; const string usd = "5696686a4bdc2da3298b456a";
+            Id = preset,
+            Type = "Preset",
+            Name = Parts[0].En,
+            Encyclopedia = Id("lower"),
+            Parent = root,
+            ChangeWeaponName = false,
+            Items = [new() { Id = root, Template = Id("lower") }, .. Assembly("preset", root)],
+        };
+        var shop = traders.GetTrader("5935c25fb3acc3127c3d8cd9")!.Assort;
+        const string usd = "5696686a4bdc2da3298b456a";
         foreach (var p in Parts)
         {
-            var offer = Id("offer/" + p.Key); List<Item> parts = p.Key == "lower" ? Assembly("shop", offer) : [];
-            var listing = new Item { Id = offer, Template = Id(p.Key), ParentId = "hideout", SlotId = "hideout", Upd = new() { UnlimitedCount = true, StackObjectsCount = 999999 } };
-            if (p.Key == "lower") Patterns.Normalize(listing);
-            shop.Items.Add(listing); shop.Items.AddRange(parts);
-            double Price(MongoId id) => Convert.ToDouble(templates.Handbook.Items.Single(b => b.Id == id).Price);
-            shop.BarterScheme[offer] = [[new() { Template = usd, Count = Math.Ceiling((Price(Id(p.Key)) + parts.Sum(i => Price(i.Template))) / Price(usd)) }]];
-            shop.LoyalLevelItems[offer] = 1;
+            var offer = p.Key == "lower" ? PeacekeeperOffer : Id("offer/" + p.Key);
+            List<Item> parts = p.Key == "lower" ? Assembly("shop", offer) : [];
+            var listing = new Item
+            {
+                Id = offer,
+                Template = Id(p.Key),
+                ParentId = "hideout",
+                SlotId = "hideout",
+                Upd = new() { UnlimitedCount = true, StackObjectsCount = 999999 },
+            };
+            if (p.Key == "lower")
+            {
+                var mount = Id("shop/hydra");
+                parts.Add(
+                    new Item
+                    {
+                        Id = mount,
+                        Template = Id("hydra"),
+                        ParentId = Id("shop/upper"),
+                        SlotId = "mod_scope",
+                    }
+                );
+                parts.Add(
+                    new Item
+                    {
+                        Id = Id("shop/mrs"),
+                        Template = "570fd721d2720bc5458b4596",
+                        ParentId = mount,
+                        SlotId = "mod_scope",
+                    }
+                );
+                listing.Upd.ExtensionData = new() { ["HawksM7PrismTemplate"] = PeacekeeperFinish };
+                listing.Upd.BuyRestrictionCurrent = 0;
+                listing.Upd.BuyRestrictionMax = 1;
+            }
+            shop.Items.Add(listing);
+            shop.Items.AddRange(parts);
+            double Price(MongoId id) =>
+                Convert.ToDouble(templates.Handbook.Items.Single(b => b.Id == id).Price);
+            shop.BarterScheme[offer] =
+            [
+                [
+                    new()
+                    {
+                        Template = usd,
+                        Count = Math.Ceiling(
+                            (Price(Id(p.Key)) + parts.Sum(i => Price(i.Template))) / Price(usd)
+                        ),
+                    },
+                ],
+            ];
+            if (p.Key == "lower")
+            {
+                double Flea(MongoId tpl) =>
+                    templates.Prices.TryGetValue(tpl, out var price) && price > 0
+                        ? price
+                        : Price(tpl);
+                double market =
+                    (Flea(listing.Template) + parts.Sum(i => Flea(i.Template)))
+                    * TemplateCatalog.ById[PeacekeeperFinish].Premium;
+                shop.BarterScheme[offer] =
+                [
+                    [new() { Template = usd, Count = Math.Ceiling(market * .90 / Price(usd)) }],
+                ];
+            }
+            shop.LoyalLevelItems[offer] = 4;
         }
+        traderConfig.Fence.Blacklist.Add(Id("lower"));
+        var collector = templates.Quests[Collector];
+        var gift = Id("collector/gift");
+        collector
+            .Rewards!["Success"]
+            .Add(
+                new Reward
+                {
+                    Id = Id("collector/reward"),
+                    Type = RewardType.Item,
+                    Value = 1,
+                    Target = gift,
+                    Items = CandyGift("collector", gift),
+                }
+            );
+        var originalMessage = collector.SuccessMessageText!;
+        var giftMessage = GiftMessage;
+        collector.SuccessMessageText = giftMessage;
+        foreach (var language in locales.Global.Values)
+            language.AddTransformer(data =>
+            {
+                if (data != null)
+                    data[giftMessage] =
+                        data.TryGetValue(originalMessage, out var original)
+                        && !string.IsNullOrWhiteSpace(original)
+                            ? original + "\n\n" + GiftLine
+                            : GiftLine;
+                return data;
+            });
         foreach (var bot in bots.Types.Values)
         {
-            var inv = bot?.BotInventory; if (inv?.Equipment == null || inv.Mods == null) continue;
-            var eligible = inv.Equipment.Values.Where(p => p.TryGetValue(Parts[0].Donor, out var weight) && weight > 0).ToArray();
-            if (eligible.Length == 0) continue;
-            foreach (var pool in eligible) pool[Id("lower")] = Math.Max(1, pool[Parts[0].Donor] / 5);
-            foreach (var (par, slot, child) in Fit) { var id = Id(par); if (!inv.Mods.TryGetValue(id, out var slots)) inv.Mods[id] = slots = new(); slots[slot] = [Template(child)]; }
+            var inv = bot?.BotInventory;
+            if (inv?.Equipment == null || inv.Mods == null)
+                continue;
+            var eligible = inv
+                .Equipment.Values.Where(p =>
+                    p.TryGetValue(Parts[0].Donor, out var weight) && weight > 0
+                )
+                .ToArray();
+            if (eligible.Length == 0)
+                continue;
+            foreach (var pool in eligible)
+                pool[Id("lower")] = Math.Max(1, pool[Parts[0].Donor] / 5);
+            foreach (var (par, slot, child) in Fit)
+            {
+                var id = Id(par);
+                if (!inv.Mods.TryGetValue(id, out var slots))
+                    inv.Mods[id] = slots = new();
+                slots[slot] = [Template(child)];
+            }
         }
         OfferInstances.Install();
         return Task.CompletedTask;
