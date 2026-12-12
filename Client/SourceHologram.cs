@@ -163,10 +163,8 @@ namespace Hawks.Prism.Client
             {
                 if (hasCounter && digitAtlas && Time.unscaledTime >= nextCountRead)
                 {
-                    nextCountRead = Time.unscaledTime + .5f;
+                    nextCountRead = Time.unscaledTime + 5f;
                     var source = Plugin.Receiver(current);
-                    if (Plugin.TryBuildTemplateSource(transform, out var buildSource))
-                        source = buildSource;
                     var world = Singleton<GameWorld>.Instance;
                     kills =
                         source == null

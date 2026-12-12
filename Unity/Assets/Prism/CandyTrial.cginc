@@ -1,3 +1,4 @@
+sampler2D _DiamondNCE;
 sampler2D _MainTex,_Zones,_Packed,_Glow,_NCE,_Ink;
 half4 _ChannelA,_ChannelB,_Pattern;
 half4 _SourceMetal,_SourceRough,_SourceMix,_SourceTint0,_SourceTint1,_SourceTint2,_SourceTint3;
@@ -21,6 +22,15 @@ void surf(Input IN,inout SurfaceOutputStandardSpecular s) {
     if(_RoundRegion>=0)crystal=z.a;
     float3 facet=normalize(float3(nxy*1.22,normal.z));
     s.Normal=normalize(lerp(normal,facet,crystal));
+    half primaryWeight=1-smoothstep(.15,.85,z.g);
+    half coatedArea=saturate(max(crystal,max(z.r,z.g)));
+    if (_RoundRegion>=0) { primaryWeight=1; coatedArea=crystal; }
+    if (_AttachmentTint>.5) { primaryWeight=_AttachmentTint>1.5 ? 0 : saturate(max(p.r,z.g)); coatedArea=1; }
+    half diamondWeight=coatedArea*lerp(abs(_Pattern.y-1)<.1 ? 1 : 0,abs(_Pattern.x-1)<.1 ? 1 : 0,primaryWeight);
+    // The source atlas defines each facet in tangent space at the mesh UV.
+    float2 diamondXY = tex2D(_DiamondNCE,uv).rg*2-1;
+    float3 diamondNormal = normalize(float3(diamondXY,sqrt(saturate(1-dot(diamondXY,diamondXY)))));
+    s.Normal=normalize(lerp(s.Normal,diamondNormal,diamondWeight));
     float3 v=normalize(IN.viewDir);float facing=saturate(abs(dot(v,s.Normal)));
     // One complete hue cycle from normal incidence to grazing.
     float angle01 = acos(facing) * .6366197724;

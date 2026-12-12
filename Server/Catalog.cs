@@ -29,10 +29,15 @@ public sealed class Catalog(
             ]
             .ToLowerInvariant();
 
-    internal static readonly int PeacekeeperFinish = TemplateCatalog.ById.Keys.ElementAt(
-        RandomNumberGenerator.GetInt32(TemplateCatalog.ById.Count)
-    );
-    internal static readonly string PeacekeeperOffer = Id("offer/lower/" + PeacekeeperFinish);
+    internal static readonly int[] Finishes = TemplateCatalog.ById.Keys.ToArray();
+    internal static readonly int PeacekeeperFinish = Finishes[
+        RandomNumberGenerator.GetInt32(Finishes.Length)
+    ];
+
+    internal static string StockId(int finish) => Id("offer/lower/" + finish);
+
+    internal static readonly string PeacekeeperOffer = StockId(PeacekeeperFinish);
+    internal static List<Item>? InitialStock;
 
     record Part(string Key, string Donor, string En, string Zh, string Ja, string Short);
 
@@ -621,6 +626,7 @@ public sealed class Catalog(
             }
             shop.LoyalLevelItems[offer] = 4;
         }
+        InitialStock = shop.Items;
         traderConfig.Fence.Blacklist.Add(Id("lower"));
         var collector = templates.Quests[Collector];
         var gift = Id("collector/gift");

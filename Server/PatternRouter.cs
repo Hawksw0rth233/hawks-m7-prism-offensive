@@ -31,7 +31,11 @@ public sealed class PatternRouter(JsonUtil json, Patterns patterns)
     ) { }
 
 [Injectable(InjectionType.Singleton)]
-public sealed class Patterns(SaveServer saves, RagfairOfferService market)
+public sealed class Patterns(
+    SaveServer saves,
+    RagfairOfferService market,
+    SPTarkov.Server.Core.Models.Spt.Tables.TradersTable traders
+)
 {
     const string Field = "HawksM7PrismTemplate";
     static readonly string Receiver = Catalog.Id("lower");
@@ -230,7 +234,12 @@ public sealed class Patterns(SaveServer saves, RagfairOfferService market)
                         && TemplateCatalog.ById.ContainsKey(value)
                     )
                         snapshot[item.Id.ToString()] = saved[item.Id.ToString()] = value;
-            snapshot[Catalog.PeacekeeperOffer] = Catalog.PeacekeeperFinish;
+            var stock = traders.GetTrader(PeacekeeperRestock.TraderId)?.Assort.Items;
+            var rifle = stock?.FirstOrDefault(item =>
+                item.SlotId == "hideout" && item.Template.ToString() == Receiver
+            );
+            if (rifle != null)
+                Visit(rifle);
             ext[registry] = saved;
             foreach (var offer in market.GetOffers())
                 if (offer.Items != null)

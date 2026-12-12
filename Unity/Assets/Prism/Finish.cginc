@@ -1,3 +1,5 @@
+
+sampler2D _DiamondNCE;
 sampler2D _MainTex,_Zones,_Packed,_Glow,_NCE,_Ink;
 half4 _ChannelA,_ChannelB,_Pattern;
 half4 _SourceMetal,_SourceRough,_SourceMix,_SourceTint0,_SourceTint1,_SourceTint2,_SourceTint3;
@@ -9,6 +11,8 @@ half _UsePattern,_RoundRegion;
 half _Seed,_Glass,_PreviewStudio;
 half4 _CrystalChannels;
 samplerCUBE _LocalReflection;
+#include "BrilliantCut.cginc"
+#include "DiamondFacets.cginc"
 struct Input {float3 worldPos; float3 worldRefl; float3 worldNormal; INTERNAL_DATA
 float2 uv_MainTex; float2 uv2_Ink; float3 viewDir;};
 float noiseCell(float2 p) {return frac(sin(dot(p,float2(41.29,137.15)))*15612.79);}
@@ -22,6 +26,23 @@ void surf(Input IN,inout SurfaceOutputStandardSpecular s) {
     if(_RoundRegion>=0)crystal=z.a;
     float3 facet=normalize(float3(nxy*1.22,normal.z));
     s.Normal=normalize(lerp(normal,facet,crystal));
+    half primaryWeight=1-smoothstep(.15,.85,z.g);
+    half coatedArea=saturate(max(crystal,max(z.r,z.g)));
+    if (_RoundRegion>=0) { primaryWeight=1; coatedArea=crystal; }
+    if (_AttachmentTint>.5) { primaryWeight=_AttachmentTint>1.5 ? 0 : saturate(max(p.r,z.g)); coatedArea=1; }
+    half diamondWeight=coatedArea*lerp(abs(_Pattern.y-1)<.1 ? 1 : 0,abs(_Pattern.x-1)<.1 ? 1 : 0,primaryWeight);
+    // Preserve the original machined detail beneath the faceted finish.
+    float2 diamondXY = tex2D(_DiamondNCE,uv).rg*2-1;
+    float3 diamondNormal = normalize(float3(diamondXY,sqrt(saturate(1-dot(diamondXY,diamondXY)))));
+    // Keep the source facet boundaries and steepen only the solid diamond finish.
+    half solidPattern = step(.5h,_UsePattern)*step(_Pattern.z,12.h)*step(_Pattern.w,12.h)*step(_SpecialFinish,.01h);
+    half solidDiamond = diamondWeight*solidPattern;
+    diamondNormal=normalize(float3(diamondNormal.xy*(1+1.15h*solidPattern),diamondNormal.z));
+    // Broad cutting planes carry the reflection. The original relief adds a fine bevel.
+    float3 broadFacet=PrismDiamondNormal(float3(0,0,1),uv*.42,1);
+    diamondNormal=normalize(float3(broadFacet.xy+diamondNormal.xy*.09,broadFacet.z));
+    s.Normal=normalize(lerp(s.Normal,diamondNormal,diamondWeight));
+
     float3 v=normalize(IN.viewDir);float facing=saturate(abs(dot(v,s.Normal)));
     // One complete hue cycle from normal incidence to grazing.
     float angle01 = acos(facing) * .6366197724;
@@ -88,6 +109,9 @@ void surf(Input IN,inout SurfaceOutputStandardSpecular s) {
         body=finishColor*(.52+.48*dot(base.rgb,half3(.21,.72,.07)));
         metallic=.90;rough=.22;
     }
+    half solidCoat = coatedArea*solidPattern;
+    metallic=lerp(metallic,max(metallic,.88h),solidCoat);
+    rough=lerp(rough,min(rough,.16h),solidCoat);
     half neutralMetal15921=(1-step(.5h,_UsePattern))*(1-crystal)*metallic;
     half brightness=1-.30h*neutralMetal15921;
     if (_SpecialFinish>.5) {
@@ -118,6 +142,11 @@ void surf(Input IN,inout SurfaceOutputStandardSpecular s) {
         s.Smoothness=lerp(s.Smoothness,.995h,coated);
         s.Specular=lerp(s.Specular,lerp(sqrt(saturate(body)),half3(1,1,1),.32h),coated*.9h);
     }
+    // Use the packed roughness to widen the near-perfect mirror lobe.
+    // Keep the original facet normals and the polished diamond finish.
+    half finishRoughness = clamp(rough,.06h,.24h);
+    s.Smoothness = lerp(s.Smoothness, min(s.Smoothness,1-finishRoughness),
+                        polished*.25h*(1-diamondWeight));
     s.Occlusion=p.b;
     half3 reflection=texCUBE(_LocalReflection,WorldReflectionVector(IN,s.Normal)).rgb;
     half peak=max(reflection.r,max(reflection.g,reflection.b));
@@ -135,6 +164,11 @@ void surf(Input IN,inout SurfaceOutputStandardSpecular s) {
     half3 mirrorFill=oldFill+reflection*((.13h+.18h*silver)*polished*smoothstep(.45h,.88h,peak));
     half midLight=smoothstep(.004h,.045h,skyLuma)*(1-reflectionWeight);
     half3 broadTint=metallic*(.035h+.52h*sqrt(saturate(body)))*.48h*(1-.15h*neutral*polished);
+    // Concentrate the existing reflection energy into highlights that move across
+    // the mapped facets. The scene lighting below still gates the entire term.
+    half3 mirrorTint=lerp(sqrt(saturate(body)),half3(1,1,1),.24h+.40h*solidDiamond);
+    half3 focused=reflection*mirrorTint*(.55h+.85h*solidDiamond);
+    mirrorFill=lerp(mirrorFill,mirrorFill*(.78h-.26h*solidDiamond)+focused,solidCoat);
     half3 reflectedLight=mirrorFill*lerp(saturate(skyLuma),reflectionWeight,lerp(.3065h,1.h,lit))
         +broadTint*midLight*lit;
     s.Albedo*=brightness;
@@ -156,6 +190,29 @@ void surf(Input IN,inout SurfaceOutputStandardSpecular s) {
         half key=.65h+.35h*saturate(dot(nWorld,normalize(half3(.35,.8,.45))));
         half3 iconFill=(.065h+.29h*sqrt(saturate(body)))*key;
         s.Emission=max(s.Emission,iconFill);
+    }
+    UNITY_BRANCH if (diamondWeight > .001h && _UsePattern > .5h) {
+        float3 n = normalize(s.Normal);
+        float3 T = normalize(WorldNormalVector(IN,float3(1,0,0)));
+        float3 B = normalize(WorldNormalVector(IN,float3(0,1,0)));
+        float3 N = normalize(WorldNormalVector(IN,float3(0,0,1)));
+        // Project the mapped facet onto the closed gemstone before tracing inside it.
+        float entry=1e5;
+        [loop] for(int j=0;j<CutCount;j++){
+            float denom=dot(n,CutPlanes[j].xyz);
+            if(denom>.0001) entry=min(entry,CutPlanes[j].w/denom);
+        }
+        float3 ior=float3(2.37,2.42,2.49), light, bounceCount;
+        [unroll] for(int k=0;k<3;k++){
+            float3 channel=float3(k==0,k==1,k==2);
+            light[k]=traceCut(n*(entry-.003),refract(-v,n,1/ior[k]),ior[k],channel,T,B,N,bounceCount[k]);
+        }
+        float fres=.172+.828*pow(1-saturate(dot(v,n)),5);
+        float glint=illumination(WorldReflectionVector(IN,n),float3(.21,.72,.07));
+        half3 gem=(.10+.88*sqrt(saturate(lerp(light,glint.xxx,fres))))*lerp(sqrt(saturate(body)),1,.18);
+        half incident=(_PreviewStudio>.5 || unity_OrthoParams.w>.5)?1:saturate(sqrt(max(skyLuma,0)/.3));
+        s.Emission=lerp(s.Emission,gem*incident*brightness,diamondWeight*.88);
+        s.Smoothness=lerp(s.Smoothness,.97,diamondWeight);
     }
     half ink = tex2D(_Ink,uv).r*.94h;
     s.Albedo = lerp(s.Albedo,half3(.81,.85,.89),ink);

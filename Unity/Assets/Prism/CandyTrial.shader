@@ -16,6 +16,7 @@ _SourceTint3 ("_SourceTint3",Vector)=(1,1,1,1)
 _FilmStrength ("Iridescence", Float)=0.5
 _CrystalMetal ("Crystal metal", Float)=0.7
 _MainTex ("Albedo",2D)="white" {}
+_DiamondNCE ("Source diamond facet normals",2D)="gray" {}
 _NCE ("Packed surface normals",2D)="bump" {}
 _Zones ("Finish mask",2D)="black" {}
 _Packed ("Metal roughness occlusion",2D)="white" {}

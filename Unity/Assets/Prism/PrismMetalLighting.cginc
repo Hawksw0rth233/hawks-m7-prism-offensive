@@ -1,10 +1,11 @@
 #include "UnityPBSLighting.cginc"
 
-// Preserve Unity's direct lights and diffuse GI; Prism supplies its own mirror image.
+// Share the built-in probe path with Standard Specular. Retain the authored facet layer.
+half _EnvironmentReflection;
 inline void LightingPrismMetal_GI(SurfaceOutputStandardSpecular s, UnityGIInput data, inout UnityGI gi)
 {
-    gi = UnityGlobalIllumination(data, s.Occlusion, s.Normal);
-    gi.indirect.specular = 0;
+    LightingStandardSpecular_GI(s, data, gi);
+    gi.indirect.specular *= _EnvironmentReflection;
 }
 
 inline half4 LightingPrismMetal(SurfaceOutputStandardSpecular s, half3 viewDir, UnityGI gi)
@@ -27,6 +28,6 @@ inline half4 LightingPrismMetal_Deferred(SurfaceOutputStandardSpecular s, float3
     half4 emission = half4(s.Emission + LightingPrismMetal(s,viewDir,gi).rgb,1);
     // Retain complete opaque geometry and direct-light specular. Unity's
     // deferred reflection pass multiplies its probe contribution by this channel.
-    g0.a = 0;
+    g0.a *= _EnvironmentReflection;
     return emission;
 }

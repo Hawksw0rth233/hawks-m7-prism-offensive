@@ -1,6 +1,7 @@
 // The native inventory renderer keeps shaders with _Icon in their name.
 Shader "Hawks/Prism15921/Metal_Icon" {
 Properties {
+_EnvironmentReflection ("Environment reflections", Range(0,1)) = 0.24
 [HideInInspector] _PrismRainCurveRevision ("Rain curve revision",Float)=1
 _ShadowFillCurve ("Shadow fill: low lux, high lux (relative), minimum multiplier",Vector)=(0.015,0.30,0.70,0)
 _PartExposure ("Part exposure",Range(0,1))=1
@@ -17,6 +18,7 @@ _SourceTint3 ("_SourceTint3",Vector)=(1,1,1,1)
 _FilmStrength ("Iridescence", Float)=0.5
 _CrystalMetal ("Crystal metal", Float)=0.7
 _MainTex ("Albedo",2D)="white" {}
+_DiamondNCE ("Source diamond facet normals",2D)="gray" {}
 _NCE ("Packed surface normals",2D)="bump" {}
 _Zones ("Finish mask",2D)="black" {}
 _Packed ("Metal roughness occlusion",2D)="white" {}
@@ -38,7 +40,7 @@ _Holo ("Floating lettering",Float)=0
 SubShader { Tags { "RenderType"="Opaque" "Queue"="Geometry"  }
 CGPROGRAM
 #pragma surface surf PrismMetal fullforwardshadows vertex:prismIdle addshadow
-#pragma target 3.0
+#pragma target 4.0
 #include "PrismMetalLighting.cginc"
 sampler2D _IdleRotations;
 float3 prismRotate(float3 v,float4 q){

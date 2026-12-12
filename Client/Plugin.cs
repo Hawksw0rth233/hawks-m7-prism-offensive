@@ -15,7 +15,7 @@ using Object = UnityEngine.Object;
 
 namespace Hawks.Prism.Client
 {
-    [BepInPlugin("team.aminus.m7-prism.client", "Hawks's M7 Prism Offensive", "0.1.1")]
+    [BepInPlugin("team.aminus.m7-prism.client", "Hawks's M7 Prism Offensive", "0.1.2")]
     public sealed class Plugin : BaseUnityPlugin
     {
         internal static readonly Dictionary<string, string> Kinds = new Dictionary<string, string>
@@ -79,6 +79,10 @@ namespace Hawks.Prism.Client
         }
 
         static DateTime retryAfter;
+        static readonly Dictionary<string, DateTime> missingUntil =
+            new Dictionary<string, DateTime>();
+        static readonly HashSet<string> requestedIds = new HashSet<string>();
+        static Dictionary<string, int> lastGoodSnapshot = new Dictionary<string, int>();
         static readonly object SnapshotLock = new object();
         static Task<Dictionary<string, int>> seedSnapshot;
         internal static Plugin Instance;
@@ -116,18 +120,22 @@ namespace Hawks.Prism.Client
             var id = receiver.Id.ToString();
             lock (SnapshotLock)
             {
-                if (
-                    seedSnapshot == null
-                    || (
-                        seedSnapshot.IsCompleted
-                        && !seedSnapshot.Result.ContainsKey(id)
-                        && DateTime.UtcNow >= retryAfter
-                    )
-                )
+                if (seedSnapshot != null && !seedSnapshot.IsCompleted)
                 {
-                    retryAfter = DateTime.UtcNow.AddSeconds(2);
-                    seedSnapshot = LoadSnapshot();
+                    requestedIds.Add(id);
+                    return seedSnapshot;
                 }
+                var now = DateTime.UtcNow;
+                if (
+                    lastGoodSnapshot.ContainsKey(id)
+                    || now < retryAfter
+                    || (missingUntil.TryGetValue(id, out var until) && now < until)
+                )
+                    return seedSnapshot ?? Task.FromResult(lastGoodSnapshot);
+
+                requestedIds.Add(id);
+                retryAfter = now.AddSeconds(2);
+                seedSnapshot = LoadSnapshot();
                 return seedSnapshot;
             }
         }
@@ -151,14 +159,34 @@ namespace Hawks.Prism.Client
                 var json = await Task.Run(() =>
                     RequestHandler.PostJson("/hawks/m7-prism/template-snapshot", "{}")
                 );
-                return JsonConvert.DeserializeObject<Dictionary<string, int>>(json)
+                var loaded = JsonConvert.DeserializeObject<Dictionary<string, int>>(json)
                     ?? throw new InvalidDataException("Missing pattern snapshot");
+                lock (SnapshotLock)
+                {
+                    var now = DateTime.UtcNow;
+                    var expired = new List<string>();
+                    foreach (var pair in missingUntil)
+                        if (pair.Value <= now || loaded.ContainsKey(pair.Key))
+                            expired.Add(pair.Key);
+                    foreach (var key in expired)
+                        missingUntil.Remove(key);
+                    foreach (var key in requestedIds)
+                        if (!loaded.ContainsKey(key))
+                            missingUntil[key] = now.AddMinutes(10);
+                    requestedIds.Clear();
+                    lastGoodSnapshot = loaded;
+                    return loaded;
+                }
             }
             catch (Exception ex)
             {
-                retryAfter = DateTime.UtcNow.AddSeconds(5);
                 Instance.Logger.LogWarning("Pattern service: " + ex.GetBaseException().Message);
-                return EmptySeeds;
+                lock (SnapshotLock)
+                {
+                    requestedIds.Clear();
+                    retryAfter = DateTime.UtcNow.AddMinutes(1);
+                    return lastGoodSnapshot;
+                }
             }
         }
 
@@ -174,7 +202,6 @@ namespace Hawks.Prism.Client
                 : TemplateCatalog.FromInstance(id);
         }
 
-        static EFT.UI.EditBuildScreen buildScreen;
         static readonly System.Reflection.FieldInfo BuildBody = AccessTools.Field(
             typeof(EFT.UI.EditBuildScreen),
             "_itemBody"
@@ -183,16 +210,12 @@ namespace Hawks.Prism.Client
             typeof(EFT.UI.EditBuildScreen),
             "_selectedBuild"
         );
-        static float nextBuildScreenLookup;
 
         internal static bool TryBuildTemplateSource(Transform model, out Item source)
         {
             source = null;
-            if (!buildScreen && Time.unscaledTime >= nextBuildScreenLookup)
-            {
-                nextBuildScreenLookup = Time.unscaledTime + 1f;
-                buildScreen = Object.FindObjectOfType<EFT.UI.EditBuildScreen>(true);
-            }
+            var ui = EFT.UI.CommonUI.Instance;
+            var buildScreen = ui ? ui.EditBuildScreen : null;
             if (!buildScreen || !buildScreen.isActiveAndEnabled)
                 return false;
             var rotator = buildScreen._weaponPreview?.Rotator;
