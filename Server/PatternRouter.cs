@@ -221,19 +221,7 @@ public sealed class Patterns(
                 if (item.Template.ToString() == Receiver)
                     saved[item.Id.ToString()] = snapshot[item.Id.ToString()];
             }
-            if (
-                current.DialogueRecords?.TryGetValue("579dc571d53a0658a154fbec", out var fence)
-                == true
-            )
-                foreach (var message in fence.Messages ?? [])
-                foreach (var item in message.Items?.Data ?? [])
-                    if (
-                        item.Template.ToString() == Receiver
-                        && item.Upd?.ExtensionData?.TryGetValue(Field, out var raw) == true
-                        && int.TryParse(raw?.ToString(), out var value)
-                        && TemplateCatalog.ById.ContainsKey(value)
-                    )
-                        snapshot[item.Id.ToString()] = saved[item.Id.ToString()] = value;
+            InsuranceFinishes.IndexMail(current, snapshot, saved);
             var stock = traders.GetTrader(PeacekeeperRestock.TraderId)?.Assort.Items;
             var rifle = stock?.FirstOrDefault(item =>
                 item.SlotId == "hideout" && item.Template.ToString() == Receiver

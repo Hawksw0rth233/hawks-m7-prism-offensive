@@ -2,6 +2,10 @@
 
 Adds the M7 Prism Offensive and its matching components to SPT 4.1.6. The receiver stores the finish pattern, fitted parts inherit its color scheme, and supported finishes feature holographic displays. The transparent 20- and 30-round magazines show their ammunition and moving internals.
 
+## 0.1.3
+
+Insured M7 Prism rifles now keep their original finish through insurance returns. The finish shown in the return message matches the one you receive in your stash. Pending returns are covered when the original finish can still be recovered.
+
 ## 0.1.2
 
 Peacekeeper now rolls a random M7 Prism finish at every restock. Diamond finishes have larger, more distinct facets with stronger reflections and refraction. Metallic finishes now reflect their surroundings. The client sends fewer repeat requests for finish data, and the StatTrak counter refreshes every five seconds.
