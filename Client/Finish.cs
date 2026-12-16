@@ -101,7 +101,7 @@ namespace Hawks.Prism.Client
                 }
                 var pattern = new Vector4(row.Material1, row.Material2, row.Color1, row.Color2);
                 float usePattern = row.Id == 15921 || row.SpecialFinish != 0 ? 0f : 1f;
-                if (kind == "barrel" || kind == "guard")
+                if (kind == "barrel" || kind == "guard" || kind == "muzzle")
                 {
                     var finish = r.GetComponent<RendererFinish>()
                         ?? r.gameObject.AddComponent<RendererFinish>();

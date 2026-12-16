@@ -49,7 +49,7 @@ namespace Hawks.Prism.Client
             Apply();
         }
 
-        // The game can replace a barrel or handguard material slot property block.
+        // The game can replace a barrel, handguard or muzzle material slot property block.
         // Restore the template before drawing while preserving other properties.
         void OnWillRenderObject() => Apply();
 
