@@ -2,6 +2,10 @@
 
 Adds the M7 Prism Offensive and its matching components to SPT 4.1.6. The receiver stores the finish pattern, fitted parts inherit its color scheme, and supported finishes feature holographic displays. The transparent 20- and 30-round magazines show their ammunition and moving internals.
 
+## 0.1.4
+
+Fixed a startup conflict with mods that register /client/game/start, including LiveLikeBossSpawnChances. Insured Prism items retain their finishes on return. Colored diamonds now share the white diamond's sparkle without stacking extra color over it. The purple and green Unit-01 finish is metallic again.
+
 ## 0.1.3
 
 Insured M7 Prism rifles now keep their original finish through insurance returns. The finish shown in the return message matches the one you receive in your stash. Pending returns are covered when the original finish can still be recovered. The Prism muzzle now keeps its selected finish when it heats up instead of reverting to the laser finish.

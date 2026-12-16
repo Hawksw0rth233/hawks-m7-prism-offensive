@@ -15,7 +15,7 @@ using Object = UnityEngine.Object;
 
 namespace Hawks.Prism.Client
 {
-    [BepInPlugin("team.aminus.m7-prism.client", "Hawks's M7 Prism Offensive", "0.1.3")]
+    [BepInPlugin("team.aminus.m7-prism.client", "Hawks's M7 Prism Offensive", "0.1.4")]
     public sealed class Plugin : BaseUnityPlugin
     {
         internal static readonly Dictionary<string, string> Kinds = new Dictionary<string, string>

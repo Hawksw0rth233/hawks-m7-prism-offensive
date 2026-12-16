@@ -11,15 +11,16 @@ using SPTarkov.Server.Core.Servers;
 namespace Hawks.Prism;
 
 [Injectable(TypePriority = OnLoadOrder.PostLoad)]
-public sealed class InsuranceFinishes(IEnumerable<StaticRouter> routes, SaveServer saves) : IOnLoad
+public sealed class InsuranceFinishes(MatchStaticRouter matches, SaveServer saves) : IOnLoad
 {
     private static readonly string Receiver = Catalog.Id("lower");
     private const string Field = "HawksM7PrismTemplate";
 
     public Task OnLoadAsync(CancellationToken cancellationToken)
     {
-        foreach (var router in routes.OfType<MatchStaticRouter>())
-            router.OnBeforeAction += BeforeRaidEnd;
+        // Resolving all StaticRouters here can run unrelated mods' route registrations.
+        matches.OnBeforeAction -= BeforeRaidEnd;
+        matches.OnBeforeAction += BeforeRaidEnd;
 
         // Pending returns still have the original instance IDs until mail delivery.
         foreach (var (_, profile) in saves.GetProfiles())

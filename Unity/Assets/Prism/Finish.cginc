@@ -37,7 +37,12 @@ void surf(Input IN,inout SurfaceOutputStandardSpecular s) {
     // Keep the source facet boundaries and steepen only the solid diamond finish.
     half solidPattern = step(.5h,_UsePattern)*step(_Pattern.z,12.h)*step(_Pattern.w,12.h)*step(_SpecialFinish,.01h);
     half solidDiamond = diamondWeight*solidPattern;
-    diamondNormal=normalize(float3(diamondNormal.xy*(1+1.15h*solidPattern),diamondNormal.z));
+    // Template 15915 is the white reference. Film finishes use the authored crystal mask.
+    bool coloredCut = abs(_Pattern.x-1)<.1 && abs(_Pattern.z-2)>.1;
+    if (coloredCut && _UsePattern<.5h && _AttachmentTint<.5h)
+        diamondWeight=saturate(crystal);
+    half cutProfile=coloredCut ? 1.h : solidPattern;
+    diamondNormal=normalize(float3(diamondNormal.xy*(1+1.15h*cutProfile),diamondNormal.z));
     // Broad cutting planes carry the reflection. The original relief adds a fine bevel.
     float3 broadFacet=PrismDiamondNormal(float3(0,0,1),uv*.42,1);
     diamondNormal=normalize(float3(broadFacet.xy+diamondNormal.xy*.09,broadFacet.z));
@@ -191,7 +196,7 @@ void surf(Input IN,inout SurfaceOutputStandardSpecular s) {
         half3 iconFill=(.065h+.29h*sqrt(saturate(body)))*key;
         s.Emission=max(s.Emission,iconFill);
     }
-    UNITY_BRANCH if (diamondWeight > .001h && _UsePattern > .5h) {
+    UNITY_BRANCH if (diamondWeight > .001h && (_UsePattern > .5h || coloredCut)) {
         float3 n = normalize(s.Normal);
         float3 T = normalize(WorldNormalVector(IN,float3(1,0,0)));
         float3 B = normalize(WorldNormalVector(IN,float3(0,1,0)));
@@ -209,9 +214,34 @@ void surf(Input IN,inout SurfaceOutputStandardSpecular s) {
         }
         float fres=.172+.828*pow(1-saturate(dot(v,n)),5);
         float glint=illumination(WorldReflectionVector(IN,n),float3(.21,.72,.07));
-        half3 gem=(.10+.88*sqrt(saturate(lerp(light,glint.xxx,fres))))*lerp(sqrt(saturate(body)),1,.18);
+        half3 fire=.10+.88*sqrt(saturate(lerp(light,glint.xxx,fres)));
         half incident=(_PreviewStudio>.5 || unity_OrthoParams.w>.5)?1:saturate(sqrt(max(skyLuma,0)/.3));
-        s.Emission=lerp(s.Emission,gem*incident*brightness,diamondWeight*.88);
+        if(coloredCut){
+            // Thin pigment over a closed optical volume. Mix radiance, never layer RGB film
+            // on top of dispersion. Keep opaque depth so the back wall cannot show through.
+            half3 dye=saturate(_UsePattern>.5h ? _ChannelA.rgb : film);
+            half detail=.42h+.58h*dot(base.rgb,half3(.21h,.72h,.07h));
+            half3 whiteFire=fire*lerp(sqrt(saturate(detail)),1.h,.18h);
+            half travel=saturate(dot(bounceCount,float3(.08333,.08333,.08333)));
+            half scatter=lerp(.35h,.85h,travel);
+            half diffuse=dot(whiteFire,half3(.21,.72,.07))*scatter;
+            half opacity=.16h*(1-fres);
+            // Absorb only the neutral part along the internal path. The RGB
+            // differences from dispersion and the surface glint stay intact.
+            half3 incoming=lerp(diffuse.xxx,whiteFire,.88h);
+            half neutral=min(incoming.r,min(incoming.g,incoming.b));
+            half3 hueFilter=dye/max(.001h,max(dye.r,max(dye.g,dye.b)));
+            half absorption=lerp(.30h,.49h,travel)*(1-fres);
+            half3 transmitted=incoming-neutral*absorption*(1.h-hueFilter);
+            half w=saturate(diamondWeight);
+            s.Emission=lerp(s.Emission,transmitted*incident,w);
+            s.Albedo=lerp(s.Albedo,detail*dye*opacity,w);
+            s.Specular=lerp(s.Specular,half3(.172h,.172h,.172h),w);
+            body=lerp(body,lerp(detail.xxx,dye,opacity),w);
+        }else{
+            half3 gem=fire*lerp(sqrt(saturate(body)),1,.18);
+            s.Emission=lerp(s.Emission,gem*incident*brightness,diamondWeight*.88);
+        }
         s.Smoothness=lerp(s.Smoothness,.97,diamondWeight);
     }
     half ink = tex2D(_Ink,uv).r*.94h;
