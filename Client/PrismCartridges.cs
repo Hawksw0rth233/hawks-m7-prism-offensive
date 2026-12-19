@@ -9,7 +9,17 @@ namespace Hawks.Prism.Client
 {
     internal sealed class PrismCartridges : MonoBehaviour
     {
+        private static BepInEx.Configuration.ConfigEntry<bool> replace;
+        internal static bool Replace => replace?.Value ?? true;
+        private Transform[] anchors;
+        private bool? lastMode;
         private Transform[] rounds;
+
+        internal static void Configure(Plugin plugin)
+        {
+            replace = plugin.Config.Bind("Effects", "Replace cartridge models", true,
+                "Show Prism cartridges in Prism magazines. Turn off to display the loaded ammunition's own models.");
+        }
         private Magazine magazine;
         private int shown = -1;
 
@@ -34,6 +44,12 @@ namespace Hawks.Prism.Client
                     )
                     .OrderBy(node => node.name, StringComparer.Ordinal)
                     .ToArray();
+            if (anchors == null)
+                anchors = GetComponentsInChildren<Transform>(true)
+                    .Where(t => t.name.StartsWith("patron_", StringComparison.Ordinal)
+                        && int.TryParse(t.name.Substring(7), out _))
+                    .ToArray();
+            lastMode = null;
             shown = -1;
             LateUpdate();
         }
@@ -42,11 +58,33 @@ namespace Hawks.Prism.Client
         {
             if (magazine == null || rounds == null)
                 return;
+            if (!ApplyMode(Replace))
+                return;
             var current = HeldWeapon(transform)?.GetCurrentMagazine();
             int count =
                 current?.StringTemplateId == magazine.StringTemplateId
                     ? current.Count
                     : magazine.Count;
+            DisplayRounds(count);
+        }
+
+        private bool ApplyMode(bool usePrism)
+        {
+            if (lastMode != usePrism)
+            {
+                lastMode = usePrism;
+                // EFT still populates these sockets. The original bundles hide them at zero scale.
+                foreach (var anchor in anchors)
+                    if (anchor) anchor.localScale = usePrism ? Vector3.zero : Vector3.one;
+                foreach (var round in rounds)
+                    if (round) round.gameObject.SetActive(false);
+                shown = -1;
+            }
+            return usePrism;
+        }
+
+        private void DisplayRounds(int count)
+        {
             if (shown == count)
                 return;
             shown = count;

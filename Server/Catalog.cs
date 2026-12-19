@@ -76,6 +76,14 @@ public sealed class Catalog(
             "Prism 30"
         ),
         new(
+            "extendedMag",
+            "65293c7a17e14363030ad308",
+            "HAAVK Industries M7 6.8x51 45-round magazine (Prism Offensive)",
+            "HAAVK Industries M7 6.8x51 45发弹匣（棱镜攻势）",
+            "HAAVK Industries M7 6.8x51 45連マガジン（プリズムオフェンシブ）",
+            "Prism 45"
+        ),
+        new(
             "charge",
             "6529109524cbe3c74a05e5b7",
             "HAAVK Industries M7 charging handle (Prism Offensive)",
@@ -210,6 +218,12 @@ public sealed class Catalog(
             "20 发透明弹匣，透过匣体可见弹列和托弹板。",
             "弾列とフォロワーが見える透明ボディの20連マガジン。"
         ),
+        ["extendedMag"] = new(
+            1, 2, 0.46, -5, 0,
+            "The SpearXL magazine carries 45 rounds of 6.8x51 mm in a wide, transparent body. Four columns converge into two below the feed lips, keeping the magazine shorter than the 30-round Prism.",
+            "SpearXL 45 发透明弹匣。加宽的匣体下部容纳四排弹药，向上收束为双排。比 30 发棱镜弹匣更短，却能多携带 15 发。",
+            "M7用のSpearXL 45連マガジン。幅広の透明な本体に4列で収めた弾薬が上部で2列にまとまる。30連型よりも短く、装弾数は15発多い。"
+        ),
         ["longMag"] = new(
             1,
             2,
@@ -311,10 +325,7 @@ public sealed class Catalog(
             "プリズムフロントサイトと組み合わせて使う、レシーバーレール用の折り畳み式リアサイト。"
         ),
     };
-    internal static readonly Dictionary<string, string> Variants = Parts.ToDictionary(
-        p => p.Donor,
-        p => Id(p.Key)
-    );
+    internal static readonly HashSet<string> SupportedTemplates = Parts.Select(p => Id(p.Key)).ToHashSet();
     static readonly (string Parent, string Slot, string Child)[] Fit =
     [
         ("lower", "mod_reciever", "upper"),
@@ -371,6 +382,23 @@ public sealed class Catalog(
             .. Assembly(ns, root),
         ];
 
+    internal static void ConfigureGuard(TemplateTable database)
+    {
+        var guard = database.Items[Id("guard")].Properties!;
+        guard.Slots = [.. guard.Slots!.Where(s => s.Name is "mod_foregrip" or "mod_sight_front")];
+        // Copy both CAA rail slots without sharing mutable filters with the donor.
+        var donor = database.Items["5e5699df2161e06ac158df6f"].Properties!.Slots!;
+        var cloner = new SPTarkov.Server.Core.Utils.Cloners.FastCloner();
+        foreach (var name in new[] { "mod_tactical_000", "mod_tactical_001" })
+        {
+            var socket = cloner.Clone(donor.Single(s => s.Name == name))!;
+            socket.Id = Id("guard/" + name);
+            socket.Parent = Id("guard");
+            socket.Required = false;
+            guard.Slots = [.. guard.Slots, socket];
+        }
+    }
+
     public Task OnLoadAsync(CancellationToken cancellationToken)
     {
         foreach (var p in Parts)
@@ -386,9 +414,9 @@ public sealed class Catalog(
                     NewItemName = "m7_prism_" + p.Key,
                     ParentId = donor.Parent,
                     HandbookParentId = book.ParentId,
-                    HandbookPriceRoubles = book.Price * 2,
+                    HandbookPriceRoubles = book.Price * (p.Key == "extendedMag" ? 3 : 2),
                     FleaPriceRoubles =
-                        2
+                        (p.Key == "extendedMag" ? 3 : 2)
                         * templates.Prices.GetValueOrDefault(
                             donor.Id,
                             Convert.ToDouble(book.Price)
@@ -437,7 +465,7 @@ public sealed class Catalog(
                 prop.ExtraSizeForceAdd = true;
                 prop.HasShoulderContact = true;
             }
-            if (p.Key is "mag" or "longMag")
+            if (p.Key is "mag" or "longMag" or "extendedMag")
             {
                 prop.CheckTimeModifier = -15;
                 prop.LoadUnloadModifier = -10;
@@ -463,27 +491,32 @@ public sealed class Catalog(
                 s.Id = Id(p.Key + "/" + s.Name);
                 s.Parent = Id(p.Key);
             }
+            if (p.Key == "extendedMag")
+            {
+                prop.Cartridges!.Single().MaxCount = 45;
+                prop.ExtraSizeDown = 0;
+            }
             if (p.Key == "longMag")
                 prop.Cartridges!.Single().MaxCount = 30;
             if (p.Key is "stock" or "muzzle")
                 prop.Slots = [];
         }
         var guard = templates.Items[Id("guard")].Properties!;
-        guard.Slots = [.. guard.Slots!.Where(s => s.Name is "mod_foregrip" or "mod_sight_front")];
+        ConfigureGuard(templates);
         var rail = templates
             .Items["5b7be4895acfc400170e2dd5"]
             .Properties!.Slots!.Single(s => s.Name == "mod_foregrip");
         var nativeRailFilter = rail.Properties!.Filters!.Single().Filter!;
         foreach (
-            var filter in guard.Slots.Single(s => s.Name == "mod_foregrip").Properties!.Filters!
+            var filter in guard.Slots!.Single(s => s.Name == "mod_foregrip").Properties!.Filters!
         )
             filter.Filter = [.. nativeRailFilter];
         foreach (var item in templates.Items.Values)
-        foreach (var slot in item.Properties?.Slots ?? [])
-            if (slot.Name == "mod_foregrip")
-                foreach (var filter in slot.Properties!.Filters!)
-                    if (filter.Filter!.Contains("5a7dbfc1159bd40016548fde"))
-                        filter.Filter.Add(Id("foregrip"));
+            foreach (var slot in item.Properties?.Slots ?? [])
+                if (slot.Name == "mod_foregrip")
+                    foreach (var filter in slot.Properties!.Filters!)
+                        if (filter.Filter!.Contains("5a7dbfc1159bd40016548fde"))
+                            filter.Filter.Add(Id("foregrip"));
         var lower = templates.Items[Id("lower")].Properties!;
         var upper = templates.Items[Id("upper")].Properties!;
         var handle = lower.Slots!.Single(s => s.Name == "mod_charge");
@@ -502,7 +535,7 @@ public sealed class Catalog(
             foreach (var f in filters)
             {
                 if (slot == "mod_magazine")
-                    f.Filter!.Add(Id("longMag"));
+                    f.Filter!.UnionWith([Id("longMag"), Id("extendedMag")]);
                 if (slot is "mod_muzzle" or "mod_magazine")
                     f.Filter!.Add(Template(child));
                 else

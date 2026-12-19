@@ -82,7 +82,7 @@ namespace Hawks.Prism.Client
 
         int lastState = -1;
 
-        internal void Bind(string kind, Weapon receiver, TemplateCatalog row)
+        internal void Bind(string kind, Weapon receiver, TemplateCatalog row, bool spearXL = false)
         {
             weapon = receiver;
             upperScreen = kind == "upper";
@@ -134,6 +134,11 @@ namespace Hawks.Prism.Client
                 if (!frame || !prefab)
                     return;
                 overlay = Instantiate(prefab, frame.transform, false);
+                if (spearXL)
+                {
+                    // Keep the HUD clear of the broader shoulders and above the XL floorplate.
+                    overlay.transform.localScale = new Vector3(1.49f, 1f, .90f);
+                }
                 foreach (var t in overlay.GetComponentsInChildren<Transform>(true))
                     t.gameObject.layer = frame.gameObject.layer;
                 displays = overlay.GetComponentsInChildren<MeshRenderer>(true);

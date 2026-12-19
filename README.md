@@ -1,6 +1,6 @@
 # Hawks's M7 Prism Offensive
 
-Adds the M7 Prism Offensive and its matching components to SPT 4.1.6. The receiver stores the finish pattern, fitted parts inherit its color scheme, and supported finishes feature holographic displays. The transparent 20- and 30-round magazines show their ammunition and moving internals.
+Adds the M7 Prism Offensive and its matching components to SPT 4.1.6. The receiver stores the finish pattern, fitted parts inherit its color scheme, and supported finishes feature holographic displays. The transparent 20-, 30- and 45-round magazines show their ammunition and moving internals.
 
 ## 0.1.4
 

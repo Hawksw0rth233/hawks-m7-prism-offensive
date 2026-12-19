@@ -15,7 +15,7 @@ using Object = UnityEngine.Object;
 
 namespace Hawks.Prism.Client
 {
-    [BepInPlugin("team.aminus.m7-prism.client", "Hawks's M7 Prism Offensive", "0.1.4")]
+    [BepInPlugin("team.aminus.m7-prism.client", "Hawks's M7 Prism Offensive", "0.1.5")]
     public sealed class Plugin : BaseUnityPlugin
     {
         internal static readonly Dictionary<string, string> Kinds = new Dictionary<string, string>
@@ -25,6 +25,7 @@ namespace Hawks.Prism.Client
             { "fec860c0205011f805b305e5", "foregrip" },
             { "63bb1a4a6002268a78f400ae", "frontSight" },
             { "7520013810cde69a42c6736c", "rearSight" },
+            { "3ca52286cfec79306b530e30", "longMag" },
             { "c8978522fde5d8b407b42d1e", "longMag" },
             { "32c4f65394531f64892c5a35", "charge" },
             { "86518a7cd34b4af42aac79c6", "lower" },
@@ -92,6 +93,7 @@ namespace Hawks.Prism.Client
         void Awake()
         {
             Instance = this;
+            PrismCartridges.Configure(this);
             var h = new Harmony(Info.Metadata.GUID);
             h.Patch(
                 AccessTools.Method(typeof(ObjectsFactory), "CreateItemAsync"),
@@ -302,6 +304,8 @@ namespace Hawks.Prism.Client
                 __result ^= 0x3cb475d3;
             if (kind == "mag" || kind == "lower")
                 __result ^= 0x326ae171;
+            if (!PrismCartridges.Replace && (kind == "mag" || kind == "longMag" || kind == "lower"))
+                __result ^= 0x37564a17;
             var snapshot = Snapshot(item);
             // Pending snapshots get a separate per-instance provisional icon key.
             // The corresponding renderer waits asynchronously for the authoritative seed.
@@ -368,6 +372,8 @@ namespace Hawks.Prism.Client
                     MagazineFeed.Bind(go, magazine);
                 if (kind == "longMag" && item is Magazine longMagazine)
                     LongMagazineFeed.Bind(go, longMagazine);
+                if ((kind == "mag" || kind == "longMag") && item is Magazine rounds)
+                    (go.GetComponent<PrismCartridges>() ?? go.AddComponent<PrismCartridges>()).Bind(rounds);
                 Effects.ObserveWorld();
                 var use = ModelUses.GetValue(go, _ => new ModelUse());
                 int revision = ++use.Revision;

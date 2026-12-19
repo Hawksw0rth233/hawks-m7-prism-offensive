@@ -144,7 +144,8 @@ namespace Hawks.Prism.Client
                 (GetComponent<SourceHologram>() ?? gameObject.AddComponent<SourceHologram>()).Bind(
                     kind,
                     receiver as Weapon,
-                    TemplateCatalog.ById[applied]
+                    TemplateCatalog.ById[applied],
+                    item?.StringTemplateId == "3ca52286cfec79306b530e30"
                 );
         }
     }

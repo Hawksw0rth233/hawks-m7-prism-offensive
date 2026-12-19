@@ -8,7 +8,7 @@ namespace Hawks.Prism;
 
 internal static class OfferInstances
 {
-    private static readonly HashSet<string> Supported = Catalog.Variants.Values.ToHashSet();
+    private static readonly HashSet<string> Supported = Catalog.SupportedTemplates;
 
     internal static void Install()
     {
