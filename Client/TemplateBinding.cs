@@ -151,11 +151,13 @@ namespace Hawks.Prism.Client
                 wasPreview = preview;
                 return;
             }
+            bool prismMagazine = kind == "mag" || kind == "longMag";
             bool muzzle = kind == Plugin.MuzzlePart;
             var receiver = muzzle ? Plugin.MuzzleReceiver(item) : Plugin.Receiver(item, live: true);
             if (
                 (
                     preview
+                    || prismMagazine
                     || kind == "barrel"
                     || muzzle
                     || kind == "muzzle"
@@ -236,7 +238,7 @@ namespace Hawks.Prism.Client
             )
                 BindPreviewChild();
             int resolved = ownerSeed != 0 ? ownerSeed : Plugin.Seed(item, snapshot);
-            if (kind == "coat" && previewOwner)
+            if ((kind == "coat" || prismMagazine) && previewOwner)
             {
                 // Never choose a temporary skin from an accessory clone during equip.
                 if (previewOwner.applied == 0)
