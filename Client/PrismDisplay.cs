@@ -8,12 +8,13 @@ namespace Hawks.Prism.Client
     internal static class PrismDisplay
     {
         const BindingFlags Static = BindingFlags.Static | BindingFlags.NonPublic;
-        static readonly Type Api = Chainloader.PluginInfos.TryGetValue(
-            "com.acidphantasm.stattrack",
-            out var plugin
-        )
-            ? plugin.Instance.GetType().Assembly.GetType("StattrackClient.Utils.JsonFileUtils")
-            : null;
+        static readonly Type Api =
+            BepInEx.Unity.IL2CPP.IL2CPPChainloader.Instance.Plugins.TryGetValue(
+                "com.acidphantasm.stattrack",
+                out var plugin
+            )
+                ? plugin.Instance.GetType().Assembly.GetType("StattrackClient.Utils.JsonFileUtils")
+                : null;
         static readonly FieldInfo Loaded = Api?.GetField("_hasLoadedFromServer", Static);
         static readonly PropertyInfo Saved = Api?.GetProperty("WeaponInfoOutOfRaid", Static);
         static readonly PropertyInfo Raid = Api?.GetProperty("WeaponInfoForRaid", Static);

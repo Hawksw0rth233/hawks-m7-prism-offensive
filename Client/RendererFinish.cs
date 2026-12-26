@@ -4,12 +4,16 @@ namespace Hawks.Prism.Client
 {
     internal sealed class RendererFinish : MonoBehaviour
     {
+        public RendererFinish(System.IntPtr pointer)
+            : base(pointer) { }
+
         static readonly int Seed = Shader.PropertyToID("_Seed"),
             Pattern = Shader.PropertyToID("_Pattern"),
             A = Shader.PropertyToID("_ChannelA"),
             B = Shader.PropertyToID("_ChannelB"),
             Special = Shader.PropertyToID("_SpecialFinish"),
             Use = Shader.PropertyToID("_UsePattern"),
+            Attachment = Shader.PropertyToID("_AttachmentTint"),
             Third = Shader.PropertyToID("_ThirdPerson"),
             Preview = Shader.PropertyToID("_PreviewStudio");
         Renderer target;
@@ -18,7 +22,8 @@ namespace Hawks.Prism.Client
         Vector4 pattern;
         Color a,
             b;
-        float special,
+        float attachment,
+            special,
             use,
             third,
             preview;
@@ -31,6 +36,7 @@ namespace Hawks.Prism.Client
             Color secondary,
             float specialFinish,
             float usePattern,
+            float attachmentTint,
             float thirdPerson,
             float studio
         )
@@ -42,6 +48,7 @@ namespace Hawks.Prism.Client
             b = secondary;
             special = specialFinish;
             use = usePattern;
+            attachment = attachmentTint;
             third = thirdPerson;
             preview = studio;
             if (block == null)
@@ -69,6 +76,7 @@ namespace Hawks.Prism.Client
                     && block.GetColor(B) == b
                     && block.GetFloat(Special) == special
                     && block.GetFloat(Use) == use
+                    && block.GetFloat(Attachment) == attachment
                     && block.GetFloat(Third) == third
                     && block.GetFloat(Preview) == preview
                 )
@@ -79,6 +87,7 @@ namespace Hawks.Prism.Client
                 block.SetColor(B, b);
                 block.SetFloat(Special, special);
                 block.SetFloat(Use, use);
+                block.SetFloat(Attachment, attachment);
                 block.SetFloat(Third, third);
                 block.SetFloat(Preview, preview);
                 target.SetPropertyBlock(block, i);

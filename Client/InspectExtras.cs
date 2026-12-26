@@ -26,11 +26,19 @@ namespace Hawks.Prism.Client
             if (!label)
             {
                 string word = unit01 ? "Max_Jason" : "HawksWorks";
-                var tex = Assets.LoadAsset<Texture2D>(
-                    "Assets/Prism/InspectExtras/" + word + ".png"
-                );
+                var tex = Assets
+                    .LoadAsset(
+                        "Assets/Prism/InspectExtras/" + word + ".png",
+                        Il2CppInterop.Runtime.Il2CppType.Of<Texture2D>()
+                    )
+                    ?.TryCast<Texture2D>();
                 label = new Material(
-                    Assets.LoadAsset<Shader>("Assets/Prism/InspectExtras/Ring.shader")
+                    Assets
+                        .LoadAsset(
+                            "Assets/Prism/InspectExtras/Ring.shader",
+                            Il2CppInterop.Runtime.Il2CppType.Of<Shader>()
+                        )
+                        ?.TryCast<Shader>()
                 );
                 label.mainTexture = tex;
                 label.SetColor("_Color", renderer.sharedMaterial.GetColor("_Color"));

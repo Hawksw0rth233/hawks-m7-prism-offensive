@@ -4,13 +4,15 @@ using System.Linq;
 using Comfort.Common;
 using EFT;
 using EFT.InventoryLogic;
-using Newtonsoft.Json;
 using UnityEngine;
 
 namespace Hawks.Prism.Client
 {
     internal sealed class SourceHologram : MonoBehaviour
     {
+        public SourceHologram(System.IntPtr pointer)
+            : base(pointer) { }
+
         Weapon weapon;
         bool upperScreen;
         int? kills;
@@ -59,7 +61,7 @@ namespace Hawks.Prism.Client
                 )
             )
             using (var reader = new StreamReader(stream))
-                return JsonConvert.DeserializeObject<Dictionary<string, float[][]>>(
+                return System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, float[][]>>(
                     reader.ReadToEnd()
                 );
         }
@@ -111,7 +113,11 @@ namespace Hawks.Prism.Client
             {
                 var upperUi = Effects
                     .Art()
-                    ?.LoadAsset<GameObject>("Assets/Generated/PrismUI_upper.prefab");
+                    ?.LoadAsset(
+                        "Assets/Generated/PrismUI_upper.prefab",
+                        Il2CppInterop.Runtime.Il2CppType.Of<GameObject>()
+                    )
+                    ?.TryCast<GameObject>();
                 if (upperUi)
                     digitAtlas = upperUi
                         .transform.Find("Number")
@@ -130,7 +136,11 @@ namespace Hawks.Prism.Client
                     .FirstOrDefault(m => m.sharedMesh?.name == kind);
                 var prefab = Effects
                     .Art()
-                    ?.LoadAsset<GameObject>("Assets/Generated/PrismUI_" + kind + ".prefab");
+                    ?.LoadAsset(
+                        "Assets/Generated/PrismUI_" + kind + ".prefab",
+                        Il2CppInterop.Runtime.Il2CppType.Of<GameObject>()
+                    )
+                    ?.TryCast<GameObject>();
                 if (!frame || !prefab)
                     return;
                 overlay = Instantiate(prefab, frame.transform, false);
@@ -176,7 +186,11 @@ namespace Hawks.Prism.Client
                             ? null
                             : PrismDisplay.Count(
                                 source.Id.ToString(),
-                                world && world.MainPlayer && !(world.MainPlayer is HideoutPlayer)
+                                world
+                                    && world.MainPlayer
+                                    && !(
+                                        world.MainPlayer?.TryCast<HideoutPlayer>() is HideoutPlayer
+                                    )
                             );
                     WritePanel(kills ?? -1);
                 }
@@ -188,11 +202,10 @@ namespace Hawks.Prism.Client
             var mag = current.GetCurrentMagazine();
             int count = mag?.Count ?? 0;
             var controller =
-                Singleton<GameWorld>.Instance?.MainPlayer?.HandsController
-                as Player.FirearmController;
+                Singleton<GameWorld>.Instance?.MainPlayer?.HandsController?.TryCast<Player.FirearmController>();
             int state =
                 controller != null
-                && ReferenceEquals(controller.Item, current)
+                && controller.Item?.Pointer == current.Pointer
                 && controller.IsInReloadOperation()
                     ? 1
                 : count == 0 ? 2
@@ -209,8 +222,9 @@ namespace Hawks.Prism.Client
             values.SetFloat("_Auto", current.SelectedFireMode == Weapon.EFireMode.fullauto ? 1 : 0);
             bool inspecting =
                 controller != null
-                && ReferenceEquals(controller.Item, current)
-                && controller.CurrentHandsOperation is Player.FirearmController.UtilityOperation op
+                && controller.Item?.Pointer == current.Pointer
+                && controller.CurrentHandsOperation?.TryCast<Player.FirearmController.UtilityOperation>()
+                    is Player.FirearmController.UtilityOperation op
                 && op._utilityOperationType
                     == Player.FirearmController.UtilityOperation.EUtilityType.ExamineWeapon;
             if (inspecting && !wasInspecting)

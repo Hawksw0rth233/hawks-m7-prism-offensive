@@ -6,6 +6,7 @@ using Comfort.Common;
 using EFT;
 using EFT.Ballistics;
 using HarmonyLib;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
@@ -15,7 +16,17 @@ namespace Hawks.Prism.Client
     internal static class Effects
     {
         static GameWorld active;
-        static Harmony collisionPatch;
+
+        private sealed class Collision : ModulePatch
+        {
+            protected override System.Reflection.MethodBase GetTargetMethod() =>
+                AccessTools.Method(typeof(Shot), "HandleCollision");
+
+            [PatchPrefix]
+            static void Prefix(Shot __instance) => Impact(__instance);
+        }
+
+        static Collision collisionPatch;
         static bool enabled;
         static int generation;
 
@@ -43,9 +54,9 @@ namespace Hawks.Prism.Client
             }
         }
 
-        internal static void Install(Harmony h)
+        internal static void Install()
         {
-            collisionPatch = new Harmony(h.Id + ".projectile");
+            collisionPatch = new Collision();
             var disable = Plugin.Instance.Config.Bind(
                 "Effects",
                 "Disable projectile effects",
@@ -62,20 +73,16 @@ namespace Hawks.Prism.Client
                 return;
             enabled = value;
             generation++;
-            var collision = AccessTools.Method(typeof(Shot), "HandleCollision");
             if (value)
             {
-                collisionPatch.Patch(
-                    collision,
-                    prefix: new HarmonyMethod(typeof(Effects), nameof(Impact))
-                );
+                collisionPatch.Enable();
                 SceneManager.sceneLoaded += SceneLoaded;
                 Plugin.Instance.StartCoroutine(WaitForWorld());
             }
             else
             {
                 SceneManager.sceneLoaded -= SceneLoaded;
-                collisionPatch.Unpatch(collision, HarmonyPatchType.Prefix, collisionPatch.Id);
+                collisionPatch.Disable();
                 Cleanup();
             }
         }
@@ -98,7 +105,7 @@ namespace Hawks.Prism.Client
 
         static void Person(IPlayer who)
         {
-            var player = who as Player;
+            var player = who?.TryCast<Player>();
             if (!player || Players.ContainsKey(player))
                 return;
             Players[player] = new Binding(player);
@@ -133,7 +140,7 @@ namespace Hawks.Prism.Client
             {
                 if (gun != null)
                     gun.OnShot -= ShotFired;
-                gun = current as Player.FirearmController;
+                gun = current?.TryCast<Player.FirearmController>();
                 if (gun?.Item?.StringTemplateId == Finish.Weapon)
                     gun.OnShot += ShotFired;
                 else
@@ -283,7 +290,12 @@ namespace Hawks.Prism.Client
                 var bundle = Art();
                 if (!bundle)
                     return null;
-                prefab = bundle.LoadAsset<GameObject>("Assets/Generated/FX/P_" + key + ".prefab");
+                prefab = bundle
+                    .LoadAsset(
+                        "Assets/Generated/FX/P_" + key + ".prefab",
+                        Il2CppInterop.Runtime.Il2CppType.Of<GameObject>()
+                    )
+                    ?.TryCast<GameObject>();
                 if (!prefab)
                     return null;
                 Prefabs[key] = prefab;
@@ -324,10 +336,16 @@ namespace Hawks.Prism.Client
                     );
             if (!art)
                 return null;
-            var shader = art.LoadAsset<Shader>("Assets/Prism/Pulse.shader");
-            var tex = art.LoadAsset<Texture2D>(
-                "Assets/Prism/FX/T_M7_TranAttack_ni_" + suffix + ".png"
-            );
+            var shader = art.LoadAsset(
+                    "Assets/Prism/Pulse.shader",
+                    Il2CppInterop.Runtime.Il2CppType.Of<Shader>()
+                )
+                ?.TryCast<Shader>();
+            var tex = art.LoadAsset(
+                    "Assets/Prism/FX/T_M7_TranAttack_ni_" + suffix + ".png",
+                    Il2CppInterop.Runtime.Il2CppType.Of<Texture2D>()
+                )
+                ?.TryCast<Texture2D>();
             if (!shader || !tex)
                 return null;
             var mat = new Material(shader) { mainTexture = tex };

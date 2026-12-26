@@ -5,6 +5,9 @@ namespace Hawks.Prism.Client
 {
     internal sealed class UpperAction : MonoBehaviour
     {
+        public UpperAction(System.IntPtr pointer)
+            : base(pointer) { }
+
         private Transform[] parts;
         private Vector3[] positions;
         private Quaternion[] rotations;
@@ -79,7 +82,8 @@ namespace Hawks.Prism.Client
                 return grip;
             var next = animator.GetNextAnimatorStateInfo(layer);
             // The EFT Unity wrapper throws for transition progress; query its backing Animator.
-            float blend = animator is AnimationSystem.UnityAnimatorWrapper unity
+            float blend = animator?.TryCast<AnimationSystem.UnityAnimatorWrapper>()
+                is AnimationSystem.UnityAnimatorWrapper unity
                 ? unity.Animator.GetAnimatorTransitionInfo(layer).normalizedTime
                 : animator.GetTransitionNormalizedTime(layer);
             mountWeight = Mathf.Lerp(
@@ -294,7 +298,7 @@ namespace Hawks.Prism.Client
                 }
             }
             var holder = Comfort.Common.Singleton<EFT.GameWorld>.Instance?.MainPlayer;
-            firearm = holder?.HandsController as EFT.Player.FirearmController;
+            firearm = holder?.HandsController?.TryCast<EFT.Player.FirearmController>();
             float distance = 0,
                 mountWeight = 0;
             float grip =

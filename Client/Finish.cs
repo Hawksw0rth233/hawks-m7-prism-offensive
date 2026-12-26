@@ -6,7 +6,6 @@ namespace Hawks.Prism.Client
     internal static class Finish
     {
         internal const string Weapon = "86518a7cd34b4af42aac79c6";
-        static bool reportedMetalRevision;
         static readonly int Seed = Shader.PropertyToID("_Seed");
         static readonly Color[] Colors =
         {
@@ -30,11 +29,35 @@ namespace Hawks.Prism.Client
             new Color32(177, 124, 222, 255),
         };
 
-        static bool matsForMrs(string name) =>
-            name.StartsWith("scope_all_walther_mrs_LOD") || name.StartsWith("switch_");
-
-        static Color Tint(int index) =>
+        internal static Color Tint(int index) =>
             index >= 0 && index < Colors.Length ? Colors[index].linear : Color.white;
+
+        // Shader channel 1 selects A and channel 2 selects B. A finish includes
+        // its color, film and facet response, so route the entire channel together.
+        internal static int Accent(TemplateCatalog row) =>
+            row.Color1 <= 3 && row.Color2 > 3 ? row.Color2
+            : row.Color1 == 0 ? row.Color2
+            : row.Color1;
+
+        internal static float AttachmentChannel(string kind, int materialA)
+        {
+            switch (kind)
+            {
+                case "ring30":
+                case "cap30":
+                    return materialA == 1 ? 1f : 2f;
+                case "muzzle":
+                case Plugin.MuzzlePart:
+                    return materialA == 1 ? 2f : 1f;
+                case "xm157":
+                case "hydra":
+                    return 1f;
+                case "mrs":
+                    return 2f;
+                default:
+                    return 0f;
+            }
+        }
 
         internal static void Bind(
             GameObject go,
@@ -45,11 +68,18 @@ namespace Hawks.Prism.Client
         )
         {
             var row = TemplateCatalog.ById[seed];
+            float attachment = AttachmentChannel(kind, row.Material1);
             var block = new MaterialPropertyBlock();
-            foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true))
+            bool muzzle = kind == Plugin.MuzzlePart;
+            foreach (var r in go.GetComponentsInChildren<Renderer>(true))
             {
                 // Nested attachments receive their own factory callback and seed.
-                var mesh = r.GetComponent<MeshFilter>()?.sharedMesh;
+                var skin = r.TryCast<SkinnedMeshRenderer>();
+                if (!r.TryCast<MeshRenderer>() && !(muzzle && skin))
+                    continue;
+                if (muzzle && r.GetComponentInParent<TemplateBinding>(true)?.gameObject != go)
+                    continue;
+                var mesh = skin ? skin.sharedMesh : r.GetComponent<MeshFilter>()?.sharedMesh;
                 if (
                     !mesh
                     || !(
@@ -57,12 +87,16 @@ namespace Hawks.Prism.Client
                             kind == "longMag"
                             && (mesh.name == "longFollower" || mesh.name == "longSpring")
                         )
+                        || muzzle
                         || mesh.name == kind
                         || (
                             (kind == "frontSight" || kind == "rearSight")
                             && (mesh.name == kind + "Up" || mesh.name == kind + "Down")
                         )
-                        || (kind == "mrs" && matsForMrs(r.gameObject.name))
+                        || (
+                            MrsHousing.Body(kind, r.gameObject.name)
+                            && r.GetComponentInParent<TemplateBinding>(true)?.gameObject == go
+                        )
                         || ((kind == "mag" || kind == "longMag") && mesh.name == "prismCartridge")
                         || (kind == "lower" && (mesh.name == "selector" || mesh.name == "trigger"))
                         || (kind == "upper" && (mesh.name == "carrier" || mesh.name == "bolt"))
@@ -77,42 +111,34 @@ namespace Hawks.Prism.Client
                     )
                 )
                     continue;
-                var report = r.GetComponent<MetalDrawReport>();
-                if (!report || report.Template != seed)
-                {
-                    if (!report)
-                        report = r.gameObject.AddComponent<MetalDrawReport>();
-                    report.Part = kind;
-                    report.Template = seed;
-                    report.enabled = true;
-                }
                 var mats = r.sharedMaterials;
-                if (!reportedMetalRevision && kind == "guard")
-                {
-                    foreach (var material in mats)
-                    {
-                        if (!material || material.shader.name != "Hawks/Prism15921/Metal_Icon")
-                            continue;
-                        reportedMetalRevision = true;
-                        int revision = material.HasProperty("_PrismRainCurveRevision") ? 1 : 0;
-                        Debug.Log("[Prism] Loaded handguard metal rain curve revision " + revision);
-                        break;
-                    }
-                }
                 var pattern = new Vector4(row.Material1, row.Material2, row.Color1, row.Color2);
                 float usePattern = row.Id == 15921 || row.SpecialFinish != 0 ? 0f : 1f;
-                if (kind == "barrel" || kind == "guard" || kind == "muzzle")
+                bool device = muzzle || kind == "muzzle";
+                if (device || kind == "barrel" || kind == "guard" || MrsHousing.Handles(kind))
                 {
+                    if (
+                        (device || MrsHousing.Handles(kind))
+                        && MrsHousing.OpticalSurface(r.gameObject.name)
+                    )
+                        continue;
+                    if (device)
+                    {
+                        int accent = Accent(row);
+                        pattern.z = pattern.w = accent;
+                    }
                     var finish = r.GetComponent<RendererFinish>()
                         ?? r.gameObject.AddComponent<RendererFinish>();
+                    finish.enabled = true;
                     finish.Bind(
                         r,
                         mats,
                         pattern,
-                        Tint(row.Color1),
-                        Tint(row.Color2),
+                        Tint((int)pattern.z),
+                        Tint((int)pattern.w),
                         row.SpecialFinish,
                         usePattern,
+                        attachment,
                         thirdPerson ? (preview ? 2f : 1f) : 0f,
                         preview && !thirdPerson ? 1f : 0f
                     );
@@ -131,24 +157,14 @@ namespace Hawks.Prism.Client
                         && block.GetFloat("_ThirdPerson")
                             == (thirdPerson ? (preview ? 2f : 1f) : 0f)
                         && block.GetFloat("_PreviewStudio") == (preview && !thirdPerson ? 1f : 0f)
-                        && block.GetFloat("_AttachmentTint")
-                            == (
-                                kind == "mrs" ? 2
-                                : kind == "hydra" ? 1
-                                : 0
-                            )
+                        && block.GetFloat("_AttachmentTint") == attachment
                         && block.GetColor("_ChannelA") == Tint(row.Color1)
                         && block.GetColor("_ChannelB") == Tint(row.Color2)
                         && (mesh.name != "prismCartridge" || block.GetFloat("_RoundRegion") == i)
                     )
                         continue;
                     block.SetFloat(Seed, .5f);
-                    block.SetFloat(
-                        "_AttachmentTint",
-                        kind == "mrs" ? 2
-                            : kind == "hydra" ? 1
-                            : 0
-                    );
+                    block.SetFloat("_AttachmentTint", attachment);
                     block.SetFloat("_ThirdPerson", thirdPerson ? (preview ? 2f : 1f) : 0f);
                     block.SetFloat("_PreviewStudio", preview && !thirdPerson ? 1f : 0f);
                     block.SetColor("_ChannelA", Tint(row.Color1));

@@ -28,8 +28,7 @@ public sealed class PatternRouter(JsonUtil json, Patterns patterns)
                     new ValueTask<string>(JsonSerializer.Serialize(patterns.Resolve(session)))
             ),
         ]
-    )
-{ }
+    ) { }
 
 [Injectable(InjectionType.Singleton)]
 public sealed class Patterns(
@@ -194,13 +193,13 @@ public sealed class Patterns(
                         profile.CharacterData?.ScavData?.Inventory,
                     }
                 )
-                    foreach (var item in inventory?.Items ?? [])
-                        if (
-                            item.Template.ToString() == Receiver
-                            && item.Upd?.ExtensionData?.TryGetValue(Field, out var value) == true
-                            && int.TryParse(value?.ToString(), out var template)
-                        )
-                            Remember(known, item.Id.ToString(), template);
+                foreach (var item in inventory?.Items ?? [])
+                    if (
+                        item.Template.ToString() == Receiver
+                        && item.Upd?.ExtensionData?.TryGetValue(Field, out var value) == true
+                        && int.TryParse(value?.ToString(), out var template)
+                    )
+                        Remember(known, item.Id.ToString(), template);
             }
             foreach (var (id, value) in known)
                 snapshot[id] = value;
@@ -211,17 +210,17 @@ public sealed class Patterns(
                     current.CharacterData?.ScavData?.Inventory,
                 }
             )
-                foreach (var item in inventory?.Items ?? [])
-                {
-                    if (
-                        item.Template.ToString() == Receiver
-                        && known.TryGetValue(item.Id.ToString(), out var value)
-                    )
-                        ((item.Upd ??= new()).ExtensionData ??= new())[Field] = value;
-                    Visit(item);
-                    if (item.Template.ToString() == Receiver)
-                        saved[item.Id.ToString()] = snapshot[item.Id.ToString()];
-                }
+            foreach (var item in inventory?.Items ?? [])
+            {
+                if (
+                    item.Template.ToString() == Receiver
+                    && known.TryGetValue(item.Id.ToString(), out var value)
+                )
+                    ((item.Upd ??= new()).ExtensionData ??= new())[Field] = value;
+                Visit(item);
+                if (item.Template.ToString() == Receiver)
+                    saved[item.Id.ToString()] = snapshot[item.Id.ToString()];
+            }
             InsuranceFinishes.IndexMail(current, snapshot, saved);
             var stock = traders.GetTrader(PeacekeeperRestock.TraderId)?.Assort.Items;
             var rifle = stock?.FirstOrDefault(item =>

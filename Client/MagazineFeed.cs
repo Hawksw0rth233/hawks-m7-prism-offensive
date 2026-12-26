@@ -7,6 +7,9 @@ namespace Hawks.Prism.Client
     // Only the two visible LOD renderers of a Prism magazine receive this component.
     internal sealed class MagazineFeed : MonoBehaviour
     {
+        public MagazineFeed(System.IntPtr pointer)
+            : base(pointer) { }
+
         private Magazine magazine;
         private MagazinePose pose;
         private int lastCount;
@@ -28,12 +31,15 @@ namespace Hawks.Prism.Client
                     continue;
                 var feed = body.GetComponent<MagazineFeed>()
                     ?? body.gameObject.AddComponent<MagazineFeed>();
+                // The pose belongs to this LOD, independently of the item renting it.
+                feed.pose ??= new MagazinePose(spring, follower, guide);
                 feed.magazine = magazine;
-                feed.pose = new MagazinePose(spring, follower, guide);
                 feed.lastCount = -1;
                 feed.RefreshPose();
             }
         }
+
+        private void OnDestroy() => pose?.Release();
 
         private void OnWillRenderObject() => RefreshPose();
 
@@ -41,8 +47,9 @@ namespace Hawks.Prism.Client
         {
             if (magazine == null || magazine.Count == lastCount)
                 return;
-            lastCount = magazine.Count;
-            pose.Apply(lastCount);
+            int count = magazine.Count;
+            pose.Apply(count);
+            lastCount = count;
         }
     }
 }

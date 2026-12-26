@@ -219,7 +219,11 @@ public sealed class Catalog(
             "弾列とフォロワーが見える透明ボディの20連マガジン。"
         ),
         ["extendedMag"] = new(
-            1, 2, 0.46, -5, 0,
+            1,
+            2,
+            0.46,
+            -5,
+            0,
             "The SpearXL magazine carries 45 rounds of 6.8x51 mm in a wide, transparent body. Four columns converge into two below the feed lips, keeping the magazine shorter than the 30-round Prism.",
             "SpearXL 45 发透明弹匣。加宽的匣体下部容纳四排弹药，向上收束为双排。比 30 发棱镜弹匣更短，却能多携带 15 发。",
             "M7用のSpearXL 45連マガジン。幅広の透明な本体に4列で収めた弾薬が上部で2列にまとまる。30連型よりも短く、装弾数は15発多い。"
@@ -285,8 +289,8 @@ public sealed class Catalog(
             "反動を抑える単体式のプリズムマズルブレーキ。サプレッサー用マウントは備えていない。"
         ),
         ["hydra"] = new(
-            1,
             2,
+            1,
             0.15,
             1,
             0,
@@ -325,7 +329,9 @@ public sealed class Catalog(
             "プリズムフロントサイトと組み合わせて使う、レシーバーレール用の折り畳み式リアサイト。"
         ),
     };
-    internal static readonly HashSet<string> SupportedTemplates = Parts.Select(p => Id(p.Key)).ToHashSet();
+    internal static readonly HashSet<string> SupportedTemplates = Parts
+        .Select(p => Id(p.Key))
+        .ToHashSet();
     static readonly (string Parent, string Slot, string Child)[] Fit =
     [
         ("lower", "mod_reciever", "upper"),
@@ -512,11 +518,11 @@ public sealed class Catalog(
         )
             filter.Filter = [.. nativeRailFilter];
         foreach (var item in templates.Items.Values)
-            foreach (var slot in item.Properties?.Slots ?? [])
-                if (slot.Name == "mod_foregrip")
-                    foreach (var filter in slot.Properties!.Filters!)
-                        if (filter.Filter!.Contains("5a7dbfc1159bd40016548fde"))
-                            filter.Filter.Add(Id("foregrip"));
+        foreach (var slot in item.Properties?.Slots ?? [])
+            if (slot.Name == "mod_foregrip")
+                foreach (var filter in slot.Properties!.Filters!)
+                    if (filter.Filter!.Contains("5a7dbfc1159bd40016548fde"))
+                        filter.Filter.Add(Id("foregrip"));
         var lower = templates.Items[Id("lower")].Properties!;
         var upper = templates.Items[Id("upper")].Properties!;
         var handle = lower.Slots!.Single(s => s.Name == "mod_charge");

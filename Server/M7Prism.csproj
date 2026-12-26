@@ -1,10 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <Version>0.2.0</Version>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Version>0.1.5</Version>
-    <SptRuntime Condition="'$(SptRuntime)' == ''">$(SPT_RUNTIME)</SptRuntime>
+    <AssemblyName>M7Prism</AssemblyName>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <Reference
@@ -19,16 +21,17 @@
     />
     <Reference Include="SPTarkov.DI" HintPath="$(SptRuntime)/SPTarkov.DI.dll" Private="false" />
     <Reference
+      Include="SPTarkov.Reflection"
+      HintPath="$(SptRuntime)/SPTarkov.Reflection.dll"
+      Private="false"
+    />
+    <Reference
       Include="SemanticVersioning"
       HintPath="$(SptRuntime)/SemanticVersioning.dll"
       Private="false"
     />
     <Reference Include="0Harmony" HintPath="$(SptRuntime)/0Harmony.dll" Private="false" />
-  </ItemGroup>
-  <ItemGroup>
-    <Compile Include="../Shared/TemplateCatalog.cs" Link="TemplateCatalog.cs" /><EmbeddedResource
-      Include="../Shared/templates.tsv"
-      LogicalName="Prism.templates"
-    />
+    <EmbeddedResource Include="../Shared/templates.tsv" LogicalName="Prism.templates" />
+    <Compile Include="../Shared/TemplateCatalog.cs" Link="TemplateCatalog.cs" />
   </ItemGroup>
 </Project>

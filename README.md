@@ -1,6 +1,10 @@
 # Hawks's M7 Prism Offensive
 
-Adds the M7 Prism Offensive and its matching components to SPT 4.1.6. The receiver stores the finish pattern, fitted parts inherit its color scheme, and supported finishes feature holographic displays. The transparent 20-, 30- and 45-round magazines show their ammunition and moving internals.
+Adds the M7 Prism Offensive and its matching components to SPT 5.0.0. The receiver stores the finish pattern, fitted parts inherit its color scheme, and supported finishes feature holographic displays. The transparent 20-, 30- and 45-round magazines show their ammunition and moving internals.
+
+## 0.2.0
+
+Hawks's M7 Prism Offensive now supports SPT 5.0.0. Compatible 30 mm scopes, rings, mounts, muzzle devices and suppressors now match the receiver’s finish. Iridescent scope housings shift color with the viewing angle, while solid finishes reflect the surrounding light. The rifle is centered in the inspection and Weapon Builds screens, and fitted optics keep their finish when you draw the rifle again. The original springs in all three transparent magazines now expand more evenly as you unload them, and the 45-round magazine icon reflects the number of rounds loaded.
 
 ## 0.1.4
 
@@ -26,13 +30,13 @@ Peacekeeper now rolls a random M7 Prism finish at every restock. Diamond finishe
 
 ## Installation
 
-Extract the release archive into your SPT 4.1.6 game directory. The archive contains both the client plugin and the server mod.
+Extract the release archive into your SPT 5.0.0 game directory. The archive contains both the client plugin and the server mod.
 
-Server GUID: `team.aminus.m7-prism`. Client GUID: `team.aminus.m7-prism.client`. StatTrak integration is optional.
+Client and server GUID: `team.aminus.m7-prism`. StatTrak integration is optional.
 
 ## Source
 
-Build Client/Prism.csproj with SPTRoot pointing to the SPT game directory and Server/M7Prism.csproj with SptRuntime pointing to SPT_Runtime. Game assemblies are supplied by your installation.
+Build Client/Prism.csproj with the .NET 10 SDK and the SPTushonka package feed and Server/M7Prism.csproj with SptRuntime pointing to SPT_Runtime. Game assemblies are supplied by your installation.
 
 ## Fika co-op
 

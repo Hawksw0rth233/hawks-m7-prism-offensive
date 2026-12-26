@@ -32,11 +32,15 @@ public sealed class InsuranceFinishes(MatchStaticRouter matches, SaveServer save
 
     private void BeforeRaidEnd(object? sender, IOnBeforeEventRequestData args)
     {
-        if (args is StaticDynamicOnBeforeEventRequestData
-            {
-                Url: "/client/match/local/end",
-                RequestData: EndLocalRaidRequestData { LostInsuredItems: { } items }
-            } request && saves.ProfileExists(request.SessionId))
+        if (
+            args
+                is StaticDynamicOnBeforeEventRequestData
+                {
+                    Url: "/client/match/local/end",
+                    RequestData: EndLocalRaidRequestData { LostInsuredItems: { } items }
+                } request
+            && saves.ProfileExists(request.SessionId)
+        )
             Restore(saves.GetProfile(request.SessionId), items);
     }
 
@@ -62,18 +66,24 @@ public sealed class InsuranceFinishes(MatchStaticRouter matches, SaveServer save
             if (!loaded)
             {
                 loaded = true;
-                if (profile.ExtensionData?.TryGetValue("HawksM7ReceiverTemplates", out var raw) == true)
+                if (
+                    profile.ExtensionData?.TryGetValue("HawksM7ReceiverTemplates", out var raw)
+                    == true
+                )
                     history = JsonSerializer.SerializeToElement(raw);
             }
             string id = item.Id.ToString();
             int finish;
-            if (history.ValueKind != JsonValueKind.Object
+            if (
+                history.ValueKind != JsonValueKind.Object
                 || !history.TryGetProperty(id, out var saved)
                 || !int.TryParse(saved.ToString(), out finish)
-                || !TemplateCatalog.ById.ContainsKey(finish))
+                || !TemplateCatalog.ById.ContainsKey(finish)
+            )
             {
-                var original = profile.CharacterData?.PmcData?.Inventory?.Items?
-                    .FirstOrDefault(i => i.Id == item.Id);
+                var original = profile.CharacterData?.PmcData?.Inventory?.Items?.FirstOrDefault(i =>
+                    i.Id == item.Id
+                );
                 if (original == null || !Read(original, out finish))
                 {
                     if (Read(item, out _))
@@ -85,16 +95,21 @@ public sealed class InsuranceFinishes(MatchStaticRouter matches, SaveServer save
         }
     }
 
-    internal static void IndexMail(SptProfile profile, Dictionary<string, int> snapshot,
-        Dictionary<string, int> saved)
+    internal static void IndexMail(
+        SptProfile profile,
+        Dictionary<string, int> snapshot,
+        Dictionary<string, int> saved
+    )
     {
         if (profile.DialogueRecords == null)
             return;
         foreach (var (sender, chat) in profile.DialogueRecords)
         foreach (var message in chat.Messages ?? [])
         {
-            if (message.MessageType != MessageType.InsuranceReturn
-                && sender.ToString() != "579dc571d53a0658a154fbec")
+            if (
+                message.MessageType != MessageType.InsuranceReturn
+                && sender.ToString() != "579dc571d53a0658a154fbec"
+            )
                 continue;
             foreach (var item in message.Items?.Data ?? [])
                 if (Read(item, out var value))

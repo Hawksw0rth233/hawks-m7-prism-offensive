@@ -14,11 +14,24 @@ samplerCUBE _LocalReflection;
 #include "BrilliantCut.cginc"
 #include "DiamondFacets.cginc"
 struct Input {float3 worldPos; float3 worldRefl; float3 worldNormal; INTERNAL_DATA
-float2 uv_MainTex; float2 uv2_Ink; float3 viewDir;};
+float2 uv_MainTex; float2 uv2_Ink; float3 viewDir;
+#ifdef PRISM_XM157
+    float2 ocular;
+#endif
+};
 float noiseCell(float2 p) {return frac(sin(dot(p,float2(41.29,137.15)))*15612.79);}
 void surf(Input IN,inout SurfaceOutputStandardSpecular s) {
     float2 uv=IN.uv_MainTex;
     half4 base=tex2D(_MainTex,uv),z=tex2D(_Zones,uv),p=tex2D(_Packed,uv),e=tex2D(_Glow,uv);
+#ifdef PRISM_XM157
+    // UV regions stay identical across bronze, black and FDE.
+    // The upper ocular is one bronze shell. Fade the paint mask at its underside.
+    half top = smoothstep(.039, .044, IN.ocular.y);
+    p.r *= 1 - top * smoothstep(.064, .068, IN.ocular.x);
+    half lettering=p.g;
+    base.rgb=p.bbb;
+    p.gb=half2(.22h,1.h);
+#endif
     float2 nxy=tex2D(_NCE,uv).rg*2-1;
     if(_AttachmentTint>1.5)nxy=0;
     float3 normal=normalize(float3(nxy,sqrt(saturate(1-dot(nxy,nxy)))));
@@ -31,6 +44,9 @@ void surf(Input IN,inout SurfaceOutputStandardSpecular s) {
     if (_RoundRegion>=0) { primaryWeight=1; coatedArea=crystal; }
     if (_AttachmentTint>.5) { primaryWeight=_AttachmentTint>1.5 ? 0 : saturate(max(p.r,z.g)); coatedArea=1; }
     half diamondWeight=coatedArea*lerp(abs(_Pattern.y-1)<.1 ? 1 : 0,abs(_Pattern.x-1)<.1 ? 1 : 0,primaryWeight);
+#ifdef PRISM_TUBE
+    diamondWeight = 0;
+#endif
     // Preserve the original machined detail beneath the faceted finish.
     float2 diamondXY = tex2D(_DiamondNCE,uv).rg*2-1;
     float3 diamondNormal = normalize(float3(diamondXY,sqrt(saturate(1-dot(diamondXY,diamondXY)))));
@@ -48,6 +64,9 @@ void surf(Input IN,inout SurfaceOutputStandardSpecular s) {
     diamondNormal=normalize(float3(broadFacet.xy+diamondNormal.xy*.09,broadFacet.z));
     s.Normal=normalize(lerp(s.Normal,diamondNormal,diamondWeight));
 
+#ifdef PRISM_XM157
+    s.Normal=normalize(lerp(UnpackNormal(tex2D(_OriginalNormal,uv)),s.Normal,diamondWeight));
+#endif
     float3 v=normalize(IN.viewDir);float facing=saturate(abs(dot(v,s.Normal)));
     // One complete hue cycle from normal incidence to grazing.
     float angle01 = acos(facing) * .6366197724;
@@ -196,6 +215,7 @@ void surf(Input IN,inout SurfaceOutputStandardSpecular s) {
         half3 iconFill=(.065h+.29h*sqrt(saturate(body)))*key;
         s.Emission=max(s.Emission,iconFill);
     }
+#ifndef PRISM_TUBE
     UNITY_BRANCH if (diamondWeight > .001h && (_UsePattern > .5h || coloredCut)) {
         float3 n = normalize(s.Normal);
         float3 T = normalize(WorldNormalVector(IN,float3(1,0,0)));
@@ -244,8 +264,14 @@ void surf(Input IN,inout SurfaceOutputStandardSpecular s) {
         }
         s.Smoothness=lerp(s.Smoothness,.97,diamondWeight);
     }
+#endif
+#ifdef PRISM_XM157
+    half ink=lettering;
+    s.Albedo=lerp(s.Albedo,half3(1,1,1),ink);
+#else
     half ink = tex2D(_Ink,uv).r*.94h;
     s.Albedo = lerp(s.Albedo,half3(.81,.85,.89),ink);
+#endif
     s.Specular = lerp(s.Specular,unity_ColorSpaceDielectricSpec.rgb,ink);
     s.Smoothness = lerp(s.Smoothness,.45h,ink);
     s.Emission *= 1-ink;
@@ -273,5 +299,9 @@ void surf(Input IN,inout SurfaceOutputStandardSpecular s) {
     s.Emission*=exposure;
     s.Albedo*=exposure;
     s.Specular*=exposure;
+#ifdef PRISM_TUBE
+    // Only housing material slots use this shader. Retain the original relief.
+    s.Normal = UnpackNormal(tex2D(_OriginalNormal,uv));
+#endif
     s.Alpha=1;
 }

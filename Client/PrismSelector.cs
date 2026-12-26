@@ -5,6 +5,9 @@ namespace Hawks.Prism.Client
 {
     internal sealed class PrismSelector : MonoBehaviour
     {
+        public PrismSelector(System.IntPtr pointer)
+            : base(pointer) { }
+
         // Source Bone012 pivot and mark directions measured in the receiver mesh frame.
         static readonly Vector3 Pivot = new Vector3(-.0000065f, .0057045f, -.0042926f);
         const float Auto = -180f,
@@ -21,10 +24,12 @@ namespace Hawks.Prism.Client
         internal void Bind(Weapon item)
         {
             if (levers == null || levers.Length == 0)
-                levers = System.Array.FindAll(GetComponentsInChildren<Transform>(true), t =>
-                    t.name.StartsWith("spear_selector_LOD", System.StringComparison.Ordinal)
-                    && t.parent
-                    && t.parent.name == "mod_selector"
+                levers = System.Array.FindAll<Transform>(
+                    GetComponentsInChildren<Transform>(true),
+                    t =>
+                        t.name.StartsWith("spear_selector_LOD", System.StringComparison.Ordinal)
+                        && t.parent
+                        && t.parent.name == "mod_selector"
                 );
             weapon = item;
             angle = target = ModeAngle();
