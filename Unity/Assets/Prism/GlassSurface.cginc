@@ -1,5 +1,6 @@
         #include "UnityCG.cginc"
         #include "Lighting.cginc"
+        #include "PrismShellLight.cginc"
         sampler2D _MainTex, _Zones, _Glow, _NCE, _Ink;
         sampler2D _Prism15921Scene;
         float4 _MainTex_ST;
@@ -59,8 +60,9 @@
                 fill*=lerp(_ShadowFillCurve.z,1.h,smoothstep(_ShadowFillCurve.x,_ShadowFillCurve.y,light));
             }
             if(_ThirdPerson>1.5h) fill=max(fill,.32h);
+            half localLight=PrismShellLight(_ThirdPerson,_PreviewStudio);
             band*=fill;
-            half3 refl=environmentLight(reflected,fill);
+            half3 refl=environmentLight(reflected,fill)*localLight;
             // Project a short ray through the shell onto the opaque scene behind it.
             float3 transmitted = refract(-v,n,rcp(max(1.001,_SourceIOR)));
             float thickness = .00395 * (1 + 1.5*facet);
@@ -81,8 +83,8 @@
             half flow=.70+.30*cos(6.283185*(dot(uv,float2(.9,1.7))-_Time.y*.32));
             half lineMask=max(emissive.g,emissive.b)*flow;
             half deposit=saturate(dot(base,half3(.2126,.7152,.0722))*.50);
-            deposit*=lerp(.1h,.76h,fill);
-            lineMask*=lerp(.3h,1.h,fill);
+            deposit*=lerp(.1h,.76h,fill)*localLight;
+            lineMask*=lerp(.3h,1.h,fill)*lerp(.08h,1.h,localLight);
             half reflectance=saturate(fresnel + .12*facet + .10*band);
             half4 layer=half4(surface*reflectance,reflectance);
             layer=lerp(layer,half4(base,1),deposit);

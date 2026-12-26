@@ -4,7 +4,7 @@ Adds the M7 Prism Offensive and its matching components to SPT 5.0.0. The receiv
 
 ## 0.2.0
 
-Hawks's M7 Prism Offensive now supports SPT 5.0.0. Compatible 30 mm scopes, rings, mounts, muzzle devices and suppressors now match the receiver’s finish. Iridescent scope housings shift color with the viewing angle, while solid finishes reflect the surrounding light. The rifle is centered in the inspection and Weapon Builds screens, and fitted optics keep their finish when you draw the rifle again. The original springs in all three transparent magazines now expand more evenly as you unload them, and the 45-round magazine icon reflects the number of rounds loaded.
+Hawks's M7 Prism Offensive now supports SPT 5.0.0. Compatible 30 mm scopes, rings, mounts, muzzle devices and suppressors now match the receiver’s finish. Iridescent scope housings shift color with the viewing angle, while solid finishes reflect the surrounding light. The stock now matches the receiver’s metallic finish. Reflections remain visible in character previews and fade in dark rooms. The rifle is centered in the inspection and Weapon Builds screens, and fitted optics keep their finish when you draw the rifle again. The original springs in all three transparent magazines now expand more evenly as you unload them, and the 45-round magazine icon reflects the number of rounds loaded.
 
 ## 0.1.4
 

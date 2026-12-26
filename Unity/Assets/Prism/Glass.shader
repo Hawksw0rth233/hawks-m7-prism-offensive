@@ -60,6 +60,8 @@ SubShader {
         #include "UnityCG.cginc"
         sampler2D _Ink, _MainTex;
         float4 _MainTex_ST;
+        #include "PrismShellLight.cginc"
+        half _ThirdPerson,_PreviewStudio;
         half _SeparatePrint;
         float _KillRecord;
         sampler2D _KillDigits;
@@ -71,6 +73,7 @@ SubShader {
             return o;
         }
         half4 frag(V i):SV_Target {
+            half printLight=lerp(.08h,1.h,PrismShellLight(_ThirdPerson,_PreviewStudio));
             // Bounds of the red inscription within the source receiver albedo.
             float2 panel=(float2(i.uv.x,1-i.uv.y)*720-float2(461,205))/float2(53,17);
             if(_KillRecord>=0 && all(panel>=0) && all(panel<=1)){
@@ -78,14 +81,14 @@ SubShader {
                 float column=min(panel.x,.99999)*places;
                 float digit=fmod(floor(_KillRecord/pow(10,places-1-floor(column))),10);
                 float glyph=tex2D(_KillDigits,float2((digit+clamp(frac(column),.01,.99))*.1,1-panel.y)).r;
-                return half4(lerp(half3(.037,.037,.037),half3(.86,.88,.90),glyph),1);
+                return half4(lerp(half3(.037,.037,.037),half3(.86,.88,.90),glyph)*printLight,1);
             }
             half coverage=saturate(tex2D(_Ink,i.uv).r*1.28h)*_SeparatePrint;
             clip(coverage-.001h);
             half3 base=tex2D(_MainTex,i.uv).rgb;
             half3 color=lerp(half3(.58,.68,.77),half3(.91,.94,.98),base.g);
             color=lerp(color,half3(.91,.07,.08),saturate((base.r-base.g)*4));
-            return half4(color*coverage,coverage);
+            return half4(color*coverage*printLight,coverage);
         }
         ENDCG
     }

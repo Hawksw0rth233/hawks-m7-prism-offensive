@@ -179,12 +179,35 @@ void surf(Input IN,inout SurfaceOutputStandardSpecular s) {
     half3 nWorld=normalize(WorldNormalVector(IN,s.Normal));
     half3 sky=max(ShadeSH9(half4(nWorld,1)),ShadeSH9(half4(0,1,0,1)));
     half skyLuma=max(0,dot(sky,half3(.2126,.7152,.0722)));
+    // Player previews have no world probe. Keep the directional facet
+    // response on both the housing and the receiver, including deferred draws.
+    // The Strike stock opts out via the unused fourth component of its fill curve.
+    bool originalFill=_ShadowFillCurve.w>.5h;
+    bool characterPreview=_ThirdPerson>1.5h && !originalFill;
+    half incidentLight=skyLuma;
+    if(!originalFill && !characterPreview && _PreviewStudio<.5h && unity_OrthoParams.w<.5h){
+        // In deferred passes per-renderer SH can be absent. Use an independent
+        // diffuse sky estimate, never a fixed daylight floor in a dark room.
+        half3 ambientSky=max(unity_AmbientSky.rgb,UNITY_LIGHTMODEL_AMBIENT.rgb*.5h);
+        half ambientLuma=max(0,dot(ambientSky,half3(.2126,.7152,.0722)));
+        half4 probe=UNITY_SAMPLE_TEXCUBE_LOD(unity_SpecCube0,half3(0,1,0),5);
+        half3 environment=DecodeHDR(probe,unity_SpecCube0_HDR);
+        half radiance=dot(environment,half3(.2126,.7152,.0722));
+        incidentLight=max(incidentLight,min(.12h,max(ambientLuma,radiance*.35h)));
+    }
     half probeLinear=skyLuma;
     #ifdef UNITY_COLORSPACE_GAMMA
     probeLinear=GammaToLinearSpaceExact(skyLuma);
     #endif
     half lit=smoothstep(.003h,.012h,probeLinear);
     half reflectionWeight=saturate(sqrt(skyLuma/.30h));
+    half prismIncident=originalFill ? reflectionWeight : saturate(sqrt(incidentLight/.09h)*smoothstep(0,.006h,incidentLight));
+    // A bright outdoor reflection probe may reach into an unlit interior.
+    // Gate only the authored fill with local diffuse irradiance, in linear space.
+    half localLight=1.h;
+    if (!originalFill && !characterPreview && _PreviewStudio<.5h && unity_OrthoParams.w<.5h)
+        localLight=smoothstep(.0005h,.012h,probeLinear);
+
     half3 mirrorFill=oldFill+reflection*((.13h+.18h*silver)*polished*smoothstep(.45h,.88h,peak));
     half midLight=smoothstep(.004h,.045h,skyLuma)*(1-reflectionWeight);
     half3 broadTint=metallic*(.035h+.52h*sqrt(saturate(body)))*.48h*(1-.15h*neutral*polished);
@@ -195,10 +218,18 @@ void surf(Input IN,inout SurfaceOutputStandardSpecular s) {
     mirrorFill=lerp(mirrorFill,mirrorFill*(.78h-.26h*solidDiamond)+focused,solidCoat);
     half3 reflectedLight=mirrorFill*lerp(saturate(skyLuma),reflectionWeight,lerp(.3065h,1.h,lit))
         +broadTint*midLight*lit;
+    if(characterPreview)
+        reflectedLight=mirrorFill;
+    else if(!originalFill && _PreviewStudio<.5h && unity_OrthoParams.w<.5h)
+    {
+        reflectedLight=max(reflectedLight,mirrorFill*prismIncident)*localLight;
+        // Give deferred direct lights a diffuse response even if both probes are missing.
+        s.Albedo=max(s.Albedo,body*colorBoost*.55h*metallic);
+    }
     s.Albedo*=brightness;
     s.Specular*=brightness;
     // Keep the broad tinted response between highlights when the probe is lit.
-    s.Emission=reflectedLight*colorBoost*brightness+e.rgb*half3(.469995,.708117,.956597)*(.85+.15*cos(6.283185*(dot(uv,float2(.9,1.7))-_Time.y*.32)));
+    s.Emission=reflectedLight*colorBoost*brightness+e.rgb*lerp(.08h,1.h,localLight)*half3(.469995,.708117,.956597)*(.85+.15*cos(6.283185*(dot(uv,float2(.9,1.7))-_Time.y*.32)));
     if(_PreviewStudio>.5h){
         // Preview cameras have no reliable scene light probe.
         half studioLight=.25h+.18h*saturate(dot(s.Normal,normalize(half3(.4,.65,1))));
@@ -235,7 +266,7 @@ void surf(Input IN,inout SurfaceOutputStandardSpecular s) {
         float fres=.172+.828*pow(1-saturate(dot(v,n)),5);
         float glint=illumination(WorldReflectionVector(IN,n),float3(.21,.72,.07));
         half3 fire=.10+.88*sqrt(saturate(lerp(light,glint.xxx,fres)));
-        half incident=(_PreviewStudio>.5 || unity_OrthoParams.w>.5)?1:saturate(sqrt(max(skyLuma,0)/.3));
+        half incident=(_PreviewStudio>.5 || unity_OrthoParams.w>.5)?1:(characterPreview ? 1.h : prismIncident*localLight);
         if(coloredCut){
             // Thin pigment over a closed optical volume. Mix radiance, never layer RGB film
             // on top of dispersion. Keep opaque depth so the back wall cannot show through.
@@ -275,16 +306,16 @@ void surf(Input IN,inout SurfaceOutputStandardSpecular s) {
     s.Specular = lerp(s.Specular,unity_ColorSpaceDielectricSpec.rgb,ink);
     s.Smoothness = lerp(s.Smoothness,.45h,ink);
     s.Emission *= 1-ink;
-    half exposure=_ThirdPerson>1.5h ? .52h : unity_OrthoParams.w>.5h ? .88h : lerp(1.h,.84h,_ThirdPerson);
+    half exposure=_ThirdPerson>1.5h ? (originalFill ? .52h : .84h) : unity_OrthoParams.w>.5h ? .88h : lerp(1.h,.84h,_ThirdPerson);
     exposure*=_PartExposure;
     // Only shape the supplementary fill. Direct lighting and its cast shadows
     // are evaluated separately by StandardSpecular.
-    if(_ShadowFillCurve.z<1 && _PreviewStudio<.5h && (unity_OrthoParams.w<.5h || _ThirdPerson>1.5h)){
-        half ambient=max(0,dot(ShadeSH9(half4(nWorld,1)),half3(.2126,.7152,.0722)));
+    if(_ShadowFillCurve.z<1 && _PreviewStudio<.5h && (unity_OrthoParams.w<.5h || _ThirdPerson>1.5h) && !characterPreview){
+        half ambient=originalFill ? max(0,dot(ShadeSH9(half4(nWorld,1)),half3(.2126,.7152,.0722))) : incidentLight;
         half blend=smoothstep(_ShadowFillCurve.x,_ShadowFillCurve.y,ambient);
         s.Emission*=lerp(_ShadowFillCurve.z,1.h,blend);
     }
-    if (_ThirdPerson>1.5h) {
+    if (originalFill && _ThirdPerson>1.5h) {
         // Broad studio bounce reveals the shape even when a reflection probe
         // is black. Limit its contribution to faces with little existing fill.
         half facingSky=.5h+.5h*nWorld.y;

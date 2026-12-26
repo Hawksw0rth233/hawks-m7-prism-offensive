@@ -127,12 +127,33 @@ Shader "Hawks/Prism15921/Housing_Icon" {
     half3 nWorld=normalize(WorldNormalVector(IN,s.Normal));
     half3 sky=max(ShadeSH9(half4(nWorld,1)),ShadeSH9(half4(0,1,0,1)));
     half skyLuma=max(0,dot(sky,half3(.2126,.7152,.0722)));
+    // Player previews have no world probe. Keep the directional facet
+    // response on both the housing and the receiver, including deferred draws.
+    bool characterPreview=_ThirdPerson>1.5h;
+    half incidentLight=skyLuma;
+    if(!characterPreview && _PreviewStudio<.5h && unity_OrthoParams.w<.5h){
+        // In deferred passes per-renderer SH can be absent. Use an independent
+        // diffuse sky estimate, never a fixed daylight floor in a dark room.
+        half3 ambientSky=max(unity_AmbientSky.rgb,UNITY_LIGHTMODEL_AMBIENT.rgb*.5h);
+        half ambientLuma=max(0,dot(ambientSky,half3(.2126,.7152,.0722)));
+        half4 probe=UNITY_SAMPLE_TEXCUBE_LOD(unity_SpecCube0,half3(0,1,0),5);
+        half3 environment=DecodeHDR(probe,unity_SpecCube0_HDR);
+        half radiance=dot(environment,half3(.2126,.7152,.0722));
+        incidentLight=max(incidentLight,min(.12h,max(ambientLuma,radiance*.35h)));
+    }
     half probeLinear=skyLuma;
     #ifdef UNITY_COLORSPACE_GAMMA
     probeLinear=GammaToLinearSpaceExact(skyLuma);
     #endif
     half lit=smoothstep(.003h,.012h,probeLinear);
     half reflectionWeight=saturate(sqrt(skyLuma/.30h));
+    half prismIncident=saturate(sqrt(incidentLight/.09h)*smoothstep(0,.006h,incidentLight));
+    // A bright outdoor reflection probe may reach into an unlit interior.
+    // Gate only the authored fill with local diffuse irradiance, in linear space.
+    half localLight=1.h;
+    if (!characterPreview && _PreviewStudio<.5h && unity_OrthoParams.w<.5h)
+        localLight=smoothstep(.0005h,.012h,probeLinear);
+
     half3 mirrorFill=oldFill+reflection*((.13h+.18h*silver)*polished*smoothstep(.45h,.88h,peak));
     half midLight=smoothstep(.004h,.045h,skyLuma)*(1-reflectionWeight);
     half3 broadTint=metallic*(.035h+.52h*sqrt(saturate(body)))*.48h*(1-.15h*neutral*polished);
@@ -143,6 +164,14 @@ Shader "Hawks/Prism15921/Housing_Icon" {
     mirrorFill=lerp(mirrorFill,mirrorFill*(.78h-.26h*solidDiamond)+focused,solidCoat);
     half3 reflectedLight=mirrorFill*lerp(saturate(skyLuma),reflectionWeight,lerp(.3065h,1.h,lit))
         +broadTint*midLight*lit;
+    if(characterPreview)
+        reflectedLight=mirrorFill;
+    else if(_PreviewStudio<.5h && unity_OrthoParams.w<.5h)
+    {
+        reflectedLight=max(reflectedLight,mirrorFill*prismIncident)*localLight;
+        // Give deferred direct lights a diffuse response even if both probes are missing.
+        s.Albedo=max(s.Albedo,body*colorBoost*.55h*metallic);
+    }
     s.Albedo*=brightness;
     s.Specular*=brightness;
     // Keep the broad tinted response between highlights when the probe is lit.
